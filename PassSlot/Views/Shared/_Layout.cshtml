@@ -1,0 +1,414 @@
+﻿@using System.Security.Claims
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? "";
+    var currentAction = ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+    var currentFilter = Context.Request.Query["filter"].ToString();
+    bool isOwnerOrAdmin = User.IsInRole("Admin") || User.IsInRole("CourtOwner");
+    bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var fullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Khách";
+    var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "Guest";
+    bool useMobileHero = ViewData["UseMobileHeroHeader"] as bool? == true;
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>@ViewData["Title"] - PassSlot</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="@(useMobileHero ? "ps-has-mobile-hero" : "")">
+    <header class="sticky-top ps-top-header">
+        <nav class="navbar navbar-expand-md navbar-light py-2">
+            <div class="container-fluid px-3 px-md-4 flex-nowrap flex-md-wrap">
+                <!-- LOGO & COMPACT ROLE BADGE (Zero overlap on mobile) -->
+                <a class="ps-navbar-brand me-2"
+                   asp-controller="@(isOwnerOrAdmin ? "CourtOwner" : "Home")"
+                   asp-action="Index">
+                    <span class="ps-brand-icon">
+                        <i class="bi bi-calendar2-check-fill fs-6"></i>
+                    </span>
+                    <span class="fs-5">PassSlot</span>
+                    @if (User.IsInRole("Admin"))
+                    {
+                        <span class="ps-role-pill bg-danger-subtle text-danger">Admin</span>
+                    }
+                    else if (User.IsInRole("CourtOwner"))
+                    {
+                        <span class="ps-role-pill bg-success-subtle text-success">Chủ sân</span>
+                    }
+                    else if (User.IsInRole("Player"))
+                    {
+                        <span class="ps-role-pill bg-success-subtle text-success">Người chơi</span>
+                    }
+                </a>
+
+                <!-- MOBILE COMPACT RIGHT ACTION (Replaces legacy hamburger < 768px) -->
+                <div class="d-flex d-md-none align-items-center gap-2 ms-auto">
+                    @if (isAuthenticated)
+                    {
+                        <button type="button"
+                                class="btn btn-sm btn-light border rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1 fw-semibold text-truncate"
+                                style="max-width: 140px;"
+                                data-bs-toggle="modal"
+                                data-bs-target="#mobileAccountModal">
+                            <i class="bi bi-person-circle text-brand"></i>
+                            <span class="text-truncate small">@fullName</span>
+                        </button>
+                    }
+                    else
+                    {
+                        <a asp-controller="Account" asp-action="Login"
+                           class="btn btn-sm btn-brand px-3 py-1 rounded-pill">
+                            Đăng nhập
+                        </a>
+                    }
+                </div>
+
+                <!-- DESKTOP HORIZONTAL NAV (>= 768px) -->
+                <div class="collapse navbar-collapse d-none d-md-flex" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-0 gap-1 ms-md-3">
+                        @if (isOwnerOrAdmin)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "CourtOwner" && (currentAction == "Index" || string.IsNullOrEmpty(currentAction)) ? "active" : "")"
+                                   asp-controller="CourtOwner" asp-action="Index">
+                                    <i class="bi bi-grid-3x3-gap-fill"></i>
+                                    <span>Sân trống</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "CourtOwner" && currentAction == "Market" ? "active" : "")"
+                                   asp-controller="CourtOwner" asp-action="Market">
+                                    <i class="bi bi-lightning-charge-fill"></i>
+                                    <span>Sàn Pass</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "CourtOwner" && currentAction == "CheckIn" ? "active" : "")"
+                                   asp-controller="CourtOwner" asp-action="CheckIn">
+                                    <i class="bi bi-qr-code-scan"></i>
+                                    <span>Quét QR</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "CourtOwner" && currentAction == "Revenue" ? "active" : "")"
+                                   asp-controller="CourtOwner" asp-action="Revenue">
+                                    <i class="bi bi-cash-stack"></i>
+                                    <span>Doanh thu</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "CourtOwner" && (currentAction == "Venues" || currentAction == "CreateVenue" || currentAction == "EditVenue") ? "active" : "")"
+                                   asp-controller="CourtOwner" asp-action="Venues">
+                                    <i class="bi bi-building-gear"></i>
+                                    <span>Quản lý sân</span>
+                                </a>
+                            </li>
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Admin" ? "active" : "text-danger")"
+                                       asp-controller="Admin" asp-action="Venues">
+                                        <i class="bi bi-shield-lock-fill"></i>
+                                        <span>Admin</span>
+                                    </a>
+                                </li>
+                            }
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Home" && (currentAction == "Index" || string.IsNullOrEmpty(currentAction)) && string.IsNullOrEmpty(currentFilter) ? "active" : "")"
+                                   asp-controller="Home" asp-action="Index">
+                                    <i class="bi bi-house-door-fill"></i>
+                                    <span>Trang chủ</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Booking" && currentAction == "Index" ? "active" : "")"
+                                   asp-controller="Booking" asp-action="Index">
+                                    <i class="bi bi-calendar-check-fill"></i>
+                                    <span>Lịch của tôi</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Home" && currentFilter == "pass" ? "active" : "")"
+                                   href="@Url.Action("Index", "Home", new { filter = "pass" })#pass-market">
+                                    <i class="bi bi-lightning-charge-fill"></i>
+                                    <span>Săn Pass</span>
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Home" && currentFilter == "social" ? "active" : "")"
+                                   href="@Url.Action("Index", "Home", new { filter = "social" })#venue-list">
+                                    <i class="bi bi-people-fill"></i>
+                                    <span>Đánh ghép</span>
+                                </a>
+                            </li>
+                            @if (isAuthenticated)
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link px-3 py-2 d-flex align-items-center gap-2 @(currentController == "Booking" && currentAction == "Create" ? "active" : "")"
+                                       asp-controller="Booking" asp-action="Create">
+                                        <i class="bi bi-plus-circle-fill"></i>
+                                        <span>Đặt sân</span>
+                                    </a>
+                                </li>
+                            }
+                        }
+                    </ul>
+
+                    <!-- DESKTOP USER AREA -->
+                    <div class="d-flex align-items-center gap-2">
+                        @if (isAuthenticated)
+                        {
+                            <div class="dropdown">
+                                <button class="btn btn-sm btn-light border dropdown-toggle d-flex align-items-center gap-2 py-1 px-3 rounded-pill shadow-sm"
+                                        type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="bi bi-person-circle text-brand fs-6"></i>
+                                    <span class="fw-semibold small">@fullName</span>
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 mt-2">
+                                    <li class="dropdown-header small text-muted">
+                                        Tài khoản: <strong>@role</strong>
+                                    </li>
+                                    <li><hr class="dropdown-divider" /></li>
+                                    @if (isOwnerOrAdmin)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="CourtOwner" asp-action="Index"><i class="bi bi-grid-3x3-gap me-2 text-brand"></i>Sân trống hôm nay</a></li>
+                                        <li><a class="dropdown-item" asp-controller="CourtOwner" asp-action="CounterBooking"><i class="bi bi-plus-circle me-2 text-brand"></i>Đặt sân tại quầy</a></li>
+                                        <li><a class="dropdown-item" asp-controller="CourtOwner" asp-action="Revenue"><i class="bi bi-cash-coin me-2 text-brand"></i>Doanh thu</a></li>
+                                        <li><a class="dropdown-item" asp-controller="CourtOwner" asp-action="Venues"><i class="bi bi-building-gear me-2 text-brand"></i>Quản lý sân &amp; giá</a></li>
+                                        @if (User.IsInRole("Admin"))
+                                        {
+                                            <li><a class="dropdown-item text-danger" asp-controller="Admin" asp-action="Venues"><i class="bi bi-shield-lock me-2"></i>Quản trị Admin</a></li>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Booking" asp-action="Index"><i class="bi bi-calendar-check me-2 text-brand"></i>Lịch của tôi</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Booking" asp-action="Create"><i class="bi bi-plus-circle me-2 text-brand"></i>Đặt sân mới</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Home" asp-action="CreateSlot"><i class="bi bi-tag me-2 text-warning"></i>Đăng Pass suất chơi</a></li>
+                                    }
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li>
+                                        <a class="dropdown-item text-danger fw-semibold" asp-controller="Account" asp-action="Logout">
+                                            <i class="bi bi-box-arrow-right me-2"></i>Đăng xuất
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <a asp-controller="Account" asp-action="Login" class="btn btn-sm btn-outline-success fw-semibold px-3 py-1 rounded-pill">
+                                Đăng nhập
+                            </a>
+                            <a asp-controller="Account" asp-action="Register" class="btn btn-sm btn-brand fw-semibold px-3 py-1 rounded-pill">
+                                Đăng ký
+                            </a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- FLOATING TOAST NOTIFICATION STACK (ZERO LAYOUT SHIFT) -->
+    <div id="psToastContainer" class="ps-toast-container" aria-live="polite" aria-atomic="true">
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="toast align-items-center bg-success text-white" role="alert" data-auto-toast="true">
+                <div class="d-flex align-items-center px-3 py-2 gap-2">
+                    <i class="bi bi-check-circle-fill fs-5 flex-shrink-0"></i>
+                    <div class="toast-body p-1 small fw-semibold flex-grow-1">@TempData["SuccessMessage"]</div>
+                    <button type="button" class="btn-close btn-close-white ms-2 flex-shrink-0" data-bs-dismiss="toast" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="toast align-items-center bg-danger text-white" role="alert" data-auto-toast="true">
+                <div class="d-flex align-items-center px-3 py-2 gap-2">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 flex-shrink-0"></i>
+                    <div class="toast-body p-1 small fw-semibold flex-grow-1">@TempData["ErrorMessage"]</div>
+                    <button type="button" class="btn-close btn-close-white ms-2 flex-shrink-0" data-bs-dismiss="toast" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+        @if (TempData["WarningMessage"] != null)
+        {
+            <div class="toast align-items-center bg-warning text-dark" role="alert" data-auto-toast="true">
+                <div class="d-flex align-items-center px-3 py-2 gap-2">
+                    <i class="bi bi-exclamation-circle-fill fs-5 flex-shrink-0"></i>
+                    <div class="toast-body p-1 small fw-semibold flex-grow-1">@TempData["WarningMessage"]</div>
+                    <button type="button" class="btn-close ms-2 flex-shrink-0" data-bs-dismiss="toast" aria-label="Đóng"></button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="container-fluid px-3 px-md-4 py-3 ps-main-shell flex-grow-1">
+        <main role="main">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top py-3 bg-white mt-auto text-secondary small ps-desktop-footer">
+        <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
+            <span>&copy; 2026 <strong class="text-brand">PassSlot</strong> — Đặt sân thể thao &amp; Sàn Nhượng Suất Giờ Chót</span>
+            <span class="d-none d-md-inline">.NET 10 | Bảo vệ đồng thời RowVersion</span>
+        </div>
+    </footer>
+
+    <!-- FIXED-BOTTOM 5-ITEM ROLE-ADAPTIVE NAVIGATION BAR (< 768px) -->
+    <nav class="ps-bottom-nav d-grid d-md-none" aria-label="Điều hướng chính">
+        @if (isOwnerOrAdmin)
+        {
+            <!-- CHỦ SÂN & ADMIN: Sân trống | Sàn Pass | [Quét QR] | Doanh thu | Quản lý sân -->
+            <a asp-controller="CourtOwner" asp-action="Index"
+               class="ps-bottom-nav-item @(currentController == "CourtOwner" && (currentAction == "Index" || string.IsNullOrEmpty(currentAction)) ? "active" : "")">
+                <i class="bi bi-grid-3x3-gap-fill"></i>
+                <span>Sân trống</span>
+            </a>
+
+            <a asp-controller="CourtOwner" asp-action="Market"
+               class="ps-bottom-nav-item @(currentController == "CourtOwner" && currentAction == "Market" ? "active" : "")">
+                <i class="bi bi-lightning-charge-fill"></i>
+                <span>Sàn Pass</span>
+            </a>
+
+            <a asp-controller="CourtOwner" asp-action="CheckIn"
+               class="ps-bottom-nav-center">
+                <span class="ps-bottom-nav-fab">
+                    <i class="bi bi-qr-code-scan"></i>
+                </span>
+                <span>Quét QR</span>
+            </a>
+
+            <a asp-controller="CourtOwner" asp-action="Revenue"
+               class="ps-bottom-nav-item @(currentController == "CourtOwner" && currentAction == "Revenue" ? "active" : "")">
+                <i class="bi bi-cash-stack"></i>
+                <span>Doanh thu</span>
+            </a>
+
+            <a asp-controller="CourtOwner" asp-action="Venues"
+               class="ps-bottom-nav-item @(currentController == "CourtOwner" && (currentAction == "Venues" || currentAction == "CreateVenue" || currentAction == "EditVenue") ? "active" : "")">
+                <i class="bi bi-building-gear"></i>
+                <span>Quản lý sân</span>
+            </a>
+        }
+        else
+        {
+            <!-- NGƯỜI CHƠI / KHÁCH: Trang chủ | Lịch của tôi | [Săn Pass] | Đánh ghép | Tài khoản -->
+            <a asp-controller="Home" asp-action="Index"
+               class="ps-bottom-nav-item @(currentController == "Home" && (currentAction == "Index" || string.IsNullOrEmpty(currentAction)) && string.IsNullOrEmpty(currentFilter) ? "active" : "")">
+                <i class="bi bi-house-door-fill"></i>
+                <span>Trang chủ</span>
+            </a>
+
+            <a asp-controller="Booking" asp-action="Index"
+               class="ps-bottom-nav-item @(currentController == "Booking" ? "active" : "")">
+                <i class="bi bi-calendar-check-fill"></i>
+                <span>Lịch của tôi</span>
+            </a>
+
+            <a href="@Url.Action("Index", "Home", new { filter = "pass" })#pass-market"
+               class="ps-bottom-nav-center">
+                <span class="ps-bottom-nav-fab fab-yellow">
+                    <i class="bi bi-lightning-charge-fill"></i>
+                </span>
+                <span>Săn Pass</span>
+            </a>
+
+            <a href="@Url.Action("Index", "Home", new { filter = "social" })#venue-list"
+               class="ps-bottom-nav-item @(currentController == "Home" && currentFilter == "social" ? "active" : "")">
+                <i class="bi bi-people-fill"></i>
+                <span>Đánh ghép</span>
+            </a>
+
+            @if (isAuthenticated)
+            {
+                <button type="button"
+                        class="ps-bottom-nav-item"
+                        data-bs-toggle="modal"
+                        data-bs-target="#mobileAccountModal">
+                    <i class="bi bi-person-circle"></i>
+                    <span>Tài khoản</span>
+                </button>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Login"
+                   class="ps-bottom-nav-item @(currentController == "Account" ? "active" : "")">
+                    <i class="bi bi-person-circle"></i>
+                    <span>Tài khoản</span>
+                </a>
+            }
+        }
+    </nav>
+
+    <!-- MOBILE ACCOUNT QUICK BOTTOM SHEET -->
+    @if (isAuthenticated)
+    {
+        <div class="modal fade ps-bottom-sheet" id="mobileAccountModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="ps-sheet-handle"></div>
+                    <div class="modal-header border-0 pb-0">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="ps-brand-icon rounded-circle">
+                                <i class="bi bi-person-fill"></i>
+                            </span>
+                            <div>
+                                <div class="fw-bold">@fullName</div>
+                                <div class="small text-muted">Vai trò: @role</div>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                    </div>
+                    <div class="modal-body pt-3">
+                        <div class="d-grid gap-2">
+                            @if (isOwnerOrAdmin)
+                            {
+                                <a asp-controller="CourtOwner" asp-action="CounterBooking" class="btn btn-light border text-start rounded-3 fw-semibold">
+                                    <i class="bi bi-plus-circle me-2 text-brand"></i>Đặt sân tại quầy (đầy đủ)
+                                </a>
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <a asp-controller="Admin" asp-action="Venues" class="btn btn-light border text-start rounded-3 fw-semibold text-danger">
+                                        <i class="bi bi-shield-lock me-2"></i>Quản trị sân &amp; Gán chủ sân
+                                    </a>
+                                }
+                            }
+                            else
+                            {
+                                <a asp-controller="Booking" asp-action="Index" class="btn btn-light border text-start rounded-3 fw-semibold">
+                                    <i class="bi bi-calendar-check me-2 text-brand"></i>Lịch đặt của tôi
+                                </a>
+                                <a asp-controller="Booking" asp-action="Create" class="btn btn-light border text-start rounded-3 fw-semibold">
+                                    <i class="bi bi-plus-circle me-2 text-brand"></i>Đặt sân nhanh 3 chạm
+                                </a>
+                                <a asp-controller="Home" asp-action="CreateSlot" class="btn btn-light border text-start rounded-3 fw-semibold">
+                                    <i class="bi bi-tag me-2 text-warning"></i>Đăng Pass suất chơi
+                                </a>
+                            }
+                            <a asp-controller="Account" asp-action="Logout" class="btn btn-outline-danger rounded-3 fw-semibold mt-1">
+                                <i class="bi bi-box-arrow-right me-2"></i>Đăng xuất
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

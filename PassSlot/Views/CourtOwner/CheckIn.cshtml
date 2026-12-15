@@ -1,0 +1,185 @@
+@model PassSlot.Models.ViewModels.QrCheckInViewModel
+@{
+    ViewData["Title"] = "Quét QR Check-in";
+}
+
+<div class="container px-0 px-md-2" style="max-width: 720px;">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-qr-code-scan text-brand"></i>
+            <span>Quầy Check-in QR</span>
+        </h1>
+        <button type="button" class="btn btn-brand btn-sm px-3 py-2" id="btnToggleScanner">
+            <i class="bi bi-camera-video-fill me-1"></i><span id="scannerBtnText">Mở Camera quét</span>
+        </button>
+    </div>
+
+    <!-- CAMERA QR SCANNER + MANUAL INPUT CARD -->
+    <div class="ps-app-card mb-3">
+        <!-- Camera Scanner Box (html5-qrcode CDN) -->
+        <div id="scannerContainer" class="mb-3 text-center d-none">
+            <div id="qr-reader" class="p-2 bg-light mb-2"></div>
+            <button type="button" class="btn btn-sm btn-light border rounded-pill px-3 fw-semibold" id="btnCloseScanner">
+                <i class="bi bi-x-circle me-1"></i>Tắt Camera
+            </button>
+        </div>
+
+        <form asp-action="CheckIn" method="post" id="checkInForm">
+            @Html.AntiForgeryToken()
+            <label asp-for="QrToken" class="form-label small fw-bold text-muted mb-1">
+                Nhập mã tay (PS-... hoặc BK-...)
+            </label>
+            <div class="d-flex flex-column flex-sm-row gap-2">
+                <div class="input-group flex-grow-1">
+                    <span class="input-group-text bg-light text-brand border-end-0 rounded-start-3">
+                        <i class="bi bi-upc-scan"></i>
+                    </span>
+                    <input asp-for="QrToken"
+                           id="qrTokenInput"
+                           class="form-control border-start-0 font-monospace text-uppercase fw-bold rounded-end-3"
+                           placeholder="PS-A1B2C3D4 hoặc BK-000012"
+                           autofocus />
+                </div>
+                <button class="btn btn-cta-yellow px-4 py-2 flex-shrink-0" type="submit">
+                    <i class="bi bi-check2-circle me-1"></i>Xác nhận
+                </button>
+            </div>
+            <span asp-validation-for="QrToken" class="text-danger small d-block mt-1"></span>
+        </form>
+    </div>
+
+    <!-- CHECK-IN VERIFICATION RESULT CARD -->
+    @if (Model.HasResult)
+    {
+        <div class="ps-app-card overflow-hidden p-0 mb-3">
+            <div class="px-3 py-3 fw-bold d-flex align-items-center gap-2 @(Model.IsSuccess ? "bg-success text-white" : (Model.AlertType == "warning" ? "bg-warning text-dark" : "bg-danger text-white"))">
+                <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : (Model.AlertType == "warning" ? "bi-exclamation-triangle-fill" : "bi-x-circle-fill")) fs-4"></i>
+                <span>
+                    @(Model.IsSuccess
+                        ? (Model.IsDirectBooking ? "XÁC THỰC VÉ ĐẶT SÂN THÀNH CÔNG" : "CHECK-IN & GIẢI NGÂN ESCROW THÀNH CÔNG")
+                        : (Model.AlertType == "warning" ? "CẢNH BÁO TRẠNG THÁI VÉ" : "CHECK-IN THẤT BẠI"))
+                </span>
+            </div>
+
+            <div class="p-3">
+                <div class="small fw-semibold mb-3 @(Model.IsSuccess ? "text-success" : (Model.AlertType == "warning" ? "text-warning-emphasis" : "text-danger"))">
+                    @Model.Message
+                </div>
+
+                @if (Model.ListingId.HasValue || Model.BookingId.HasValue)
+                {
+                    <div class="bg-light rounded-4 p-3 border small mb-3">
+                        <div class="d-flex justify-content-between py-1 border-bottom">
+                            <span class="text-muted">Cụm sân</span>
+                            <strong class="text-dark text-end">@Model.VenueName</strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-1 border-bottom">
+                            <span class="text-muted">Sân &amp; Giờ chơi</span>
+                            <strong class="text-dark text-end">
+                                @Model.CourtNumber • @Model.SlotStartTime?.ToString("HH:mm") - @Model.SlotEndTime?.ToString("HH:mm") (@Model.SlotStartTime?.ToString("dd/MM"))
+                            </strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-1 border-bottom">
+                            <span class="text-muted">Khách vào sân</span>
+                            <strong class="text-dark text-end">
+                                @(Model.BuyerName ?? "Khách vãng lai")
+                                @if (!string.IsNullOrWhiteSpace(Model.CustomerPhone))
+                                {
+                                    <span class="text-muted fw-normal">(@Model.CustomerPhone)</span>
+                                }
+                            </strong>
+                        </div>
+                        <div class="d-flex justify-content-between py-1 border-bottom">
+                            <span class="text-muted">Mã QR</span>
+                            <code class="fw-bold text-brand">@Model.QrToken</code>
+                        </div>
+                        @if (Model.IsSuccess)
+                        {
+                            <div class="d-flex justify-content-between pt-2">
+                                <span class="text-muted">@(Model.IsDirectBooking ? "Giá trị đơn đặt" : "Tiền giải ngân Escrow")</span>
+                                <strong class="text-success fs-6">@Model.DisbursedAmount.ToString("N0")đ</strong>
+                            </div>
+                        }
+                    </div>
+
+                    <div class="d-grid">
+                        <a asp-action="CheckIn" class="btn btn-brand py-2">
+                            <i class="bi bi-qr-code-scan me-1"></i>Quét khách tiếp theo
+                        </a>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script>
+        let html5QrCode = null;
+        let isScanning = false;
+        const btnToggleScanner = document.getElementById("btnToggleScanner");
+        const btnCloseScanner = document.getElementById("btnCloseScanner");
+        const scannerContainer = document.getElementById("scannerContainer");
+        const scannerBtnText = document.getElementById("scannerBtnText");
+        const qrInput = document.getElementById("qrTokenInput");
+        const form = document.getElementById("checkInForm");
+
+        function startScanner() {
+            if (typeof Html5Qrcode === "undefined") {
+                window.showPassSlotToast("Không thể tải thư viện camera. Vui lòng nhập mã tay.", "warning");
+                return;
+            }
+            scannerContainer.classList.remove("d-none");
+            scannerBtnText.textContent = "Đang mở...";
+            html5QrCode = new Html5Qrcode("qr-reader");
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 230, height: 230 } },
+                (decodedText) => {
+                    qrInput.value = decodedText.trim();
+                    stopScanner();
+                    window.showPassSlotToast("Đã quét mã: " + decodedText.trim(), "info");
+                    form.submit();
+                },
+                () => { }
+            ).then(() => {
+                isScanning = true;
+                scannerBtnText.textContent = "Tắt Camera";
+            }).catch(() => {
+                window.showPassSlotToast("Không thể truy cập camera. Hãy cấp quyền hoặc nhập mã tay.", "warning");
+                stopScanner();
+            });
+        }
+
+        function stopScanner() {
+            if (html5QrCode && isScanning) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                    isScanning = false;
+                }).catch(() => {
+                    html5QrCode = null;
+                    isScanning = false;
+                });
+            } else {
+                html5QrCode = null;
+                isScanning = false;
+            }
+            scannerContainer.classList.add("d-none");
+            scannerBtnText.textContent = "Mở Camera quét";
+        }
+
+        if (btnToggleScanner) {
+            btnToggleScanner.addEventListener("click", () => {
+                if (isScanning) stopScanner();
+                else startScanner();
+            });
+        }
+        if (btnCloseScanner) {
+            btnCloseScanner.addEventListener("click", stopScanner);
+        }
+    </script>
+}

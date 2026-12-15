@@ -1,0 +1,252 @@
+﻿@model PassSlot.Models.ViewModels.PlayerBookingHistoryViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Lịch của tôi";
+}
+
+<div class="container px-0 px-md-2" style="max-width: 780px;">
+    <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-ticket-perforated-fill text-brand"></i>
+            <span>Lịch của tôi</span>
+        </h1>
+        <a asp-action="Create" class="btn btn-cta-yellow btn-sm px-3 py-2">
+            <i class="bi bi-plus-lg me-1"></i>Đặt sân mới
+        </a>
+    </div>
+
+    <!-- 2 SEGMENTED TABS: SẮP TỚI & LỊCH SỬ -->
+    <ul class="nav ps-segmented-tabs mb-3" id="ticketTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active w-100" id="tabUpcoming" data-bs-toggle="pill" data-bs-target="#paneUpcoming" type="button" role="tab">
+                Sắp tới (@Model.UpcomingTickets.Count)
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link w-100" id="tabHistory" data-bs-toggle="pill" data-bs-target="#paneHistory" type="button" role="tab">
+                Lịch sử (@Model.HistoryTickets.Count)
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- TAB 1: SẮP TỚI -->
+        <div class="tab-pane fade show active" id="paneUpcoming" role="tabpanel">
+            @if (!Model.UpcomingTickets.Any())
+            {
+                <div class="ps-app-card text-center py-5">
+                    <i class="bi bi-calendar2-check fs-1 text-muted d-block mb-2"></i>
+                    <div class="fw-bold mb-1">Chưa có trận sắp tới</div>
+                    <div class="small text-muted mb-3">Đặt nhanh một khung giờ trống chỉ trong 3 chạm.</div>
+                    <a asp-action="Create" class="btn btn-cta-yellow btn-sm px-4 py-2">Đặt sân ngay</a>
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var t in Model.UpcomingTickets)
+                    {
+                        var ticketJson = JsonSerializer.Serialize(new
+                        {
+                            bookingId = t.BookingId,
+                            orderCode = t.OrderCode,
+                            qrCode = t.QrCodeValue,
+                            venueName = t.VenueName,
+                            venueAddress = t.VenueAddress,
+                            mapsUrl = t.GoogleMapsUrl,
+                            courtNumber = t.CourtNumber,
+                            timeRange = t.TimeRangeFormatted,
+                            dateStr = t.DateFormatted,
+                            customerName = t.CustomerName,
+                            customerPhone = t.CustomerPhone,
+                            totalPrice = t.TotalPrice,
+                            statusLabel = t.StatusBadgeLabel,
+                            canPassNow = t.CanPassNow,
+                            isUpcoming = t.IsUpcoming
+                        });
+                        <!-- STRICT 4-ITEM E-TICKET CARD -->
+                        <div class="ps-app-card ps-app-card-clickable"
+                             role="button"
+                             tabindex="0"
+                             data-ticket='@ticketJson'
+                             onclick="openTicketSheet(this)">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div class="fw-bold text-dark fs-6 text-truncate">@t.VenueName</div>
+                                <span class="badge rounded-pill px-2 py-1 flex-shrink-0 @t.StatusBadgeCss">@t.StatusBadgeLabel</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <div class="small text-secondary fw-semibold">
+                                    <i class="bi bi-clock text-brand me-1"></i>@t.CourtNumber • @t.TimeRangeFormatted • @t.DateFormatted
+                                </div>
+                                <div class="fw-bold text-brand flex-shrink-0">@t.TotalPrice.ToString("N0")đ</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <!-- TAB 2: LỊCH SỬ -->
+        <div class="tab-pane fade" id="paneHistory" role="tabpanel">
+            @if (!Model.HistoryTickets.Any())
+            {
+                <div class="ps-app-card text-center py-5 text-muted small">
+                    <i class="bi bi-clock-history fs-1 d-block mb-2 text-secondary"></i>
+                    Chưa có lịch sử đặt sân trước đây.
+                </div>
+            }
+            else
+            {
+                <div class="d-flex flex-column gap-3">
+                    @foreach (var t in Model.HistoryTickets)
+                    {
+                        var ticketJson = JsonSerializer.Serialize(new
+                        {
+                            bookingId = t.BookingId,
+                            orderCode = t.OrderCode,
+                            qrCode = t.QrCodeValue,
+                            venueName = t.VenueName,
+                            venueAddress = t.VenueAddress,
+                            mapsUrl = t.GoogleMapsUrl,
+                            courtNumber = t.CourtNumber,
+                            timeRange = t.TimeRangeFormatted,
+                            dateStr = t.DateFormatted,
+                            customerName = t.CustomerName,
+                            customerPhone = t.CustomerPhone,
+                            totalPrice = t.TotalPrice,
+                            statusLabel = t.StatusBadgeLabel,
+                            canPassNow = t.CanPassNow,
+                            isUpcoming = t.IsUpcoming
+                        });
+                        <!-- STRICT 4-ITEM E-TICKET CARD -->
+                        <div class="ps-app-card ps-app-card-clickable opacity-90"
+                             role="button"
+                             tabindex="0"
+                             data-ticket='@ticketJson'
+                             onclick="openTicketSheet(this)">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div class="fw-bold text-dark fs-6 text-truncate">@t.VenueName</div>
+                                <span class="badge rounded-pill px-2 py-1 flex-shrink-0 @t.StatusBadgeCss">@t.StatusBadgeLabel</span>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center gap-2">
+                                <div class="small text-secondary">
+                                    @t.CourtNumber • @t.TimeRangeFormatted • @t.DateFormatted
+                                </div>
+                                <div class="fw-bold text-dark flex-shrink-0">@t.TotalPrice.ToString("N0")đ</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- E-TICKET DETAIL + QR BOTTOM SHEET -->
+<div class="modal fade ps-bottom-sheet" id="ticketDetailSheet" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="ps-sheet-handle"></div>
+            <div class="modal-header bg-brand-gradient text-white border-0 py-3">
+                <div class="min-w-0">
+                    <div class="small text-white-50 fw-semibold" id="sheetOrderCode">#BK-0</div>
+                    <h5 class="modal-title fw-bold mb-0 text-truncate" id="sheetVenueName">Vé điện tử</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <!-- QR CODE DISPLAY -->
+                <div class="text-center mb-3">
+                    <div class="ps-qr-display-box mb-2">
+                        <div id="ticketQrCanvas" class="ps-qr-canvas d-flex align-items-center justify-content-center" style="min-width:190px;min-height:190px;"></div>
+                    </div>
+                    <div class="font-monospace fw-bold text-brand fs-5" id="sheetQrCodeText"></div>
+                    <div class="small text-muted">Đưa mã QR này cho Chủ sân quét khi đến nhận sân</div>
+                </div>
+
+                <!-- TICKET INFO BLOCK -->
+                <div class="bg-light rounded-4 p-3 border mb-3 small">
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Vị trí &amp; Thời gian</span>
+                        <strong class="text-dark text-end" id="sheetCourtTime"></strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Địa chỉ sân</span>
+                        <span class="fw-semibold text-dark text-end ms-2" id="sheetVenueAddress"></span>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Người đặt</span>
+                        <span class="fw-semibold text-dark text-end" id="sheetBookerInfo"></span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2">
+                        <span class="text-muted">Tổng thanh toán</span>
+                        <strong class="text-danger fs-6" id="sheetTotalPrice"></strong>
+                    </div>
+                </div>
+
+                <!-- ACTION BUTTONS -->
+                <div class="d-grid gap-2">
+                    <a id="sheetMapsBtn" href="#" target="_blank" rel="noopener" class="btn btn-brand py-2 fw-bold">
+                        <i class="bi bi-geo-alt-fill me-1"></i>Chỉ đường Google Maps
+                    </a>
+
+                    <a id="sheetPassBtn" href="#" class="btn btn-cta-yellow py-2 fw-bold d-none">
+                        <i class="bi bi-arrow-repeat me-1"></i>Bận đột xuất? Pass sân
+                    </a>
+
+                    <div id="sheetCutoffHint" class="text-center small text-muted py-1 d-none">
+                        <i class="bi bi-lock-fill me-1"></i>Chỉ có thể đăng Pass trước giờ G tối thiểu 30 phút.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        function openTicketSheet(cardEl) {
+            const data = JSON.parse(cardEl.getAttribute("data-ticket"));
+
+            document.getElementById("sheetOrderCode").textContent = `${data.orderCode} • ${data.statusLabel}`;
+            document.getElementById("sheetVenueName").textContent = data.venueName;
+            document.getElementById("sheetQrCodeText").textContent = data.qrCode;
+            document.getElementById("sheetCourtTime").textContent = `${data.courtNumber} • ${data.timeRange} (${data.dateStr})`;
+            document.getElementById("sheetVenueAddress").textContent = data.venueAddress;
+            document.getElementById("sheetBookerInfo").textContent = `${data.customerName} (${data.customerPhone})`;
+            document.getElementById("sheetTotalPrice").textContent = Number(data.totalPrice).toLocaleString("vi-VN") + "đ";
+            document.getElementById("sheetMapsBtn").href = data.mapsUrl;
+
+            const passBtn = document.getElementById("sheetPassBtn");
+            const cutoffHint = document.getElementById("sheetCutoffHint");
+
+            if (data.canPassNow) {
+                passBtn.href = `/Home/CreateSlot?bookingId=${data.bookingId}`;
+                passBtn.classList.remove("d-none");
+                cutoffHint.classList.add("d-none");
+            } else {
+                passBtn.classList.add("d-none");
+                cutoffHint.classList.toggle("d-none", !data.isUpcoming);
+            }
+
+            const qrBox = document.getElementById("ticketQrCanvas");
+            qrBox.innerHTML = "";
+            if (typeof QRCode !== "undefined") {
+                new QRCode(qrBox, {
+                    text: data.qrCode,
+                    width: 190,
+                    height: 190,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } else {
+                qrBox.innerHTML = `<div class="p-3 text-center"><i class="bi bi-qr-code display-1 text-dark"></i></div>`;
+            }
+
+            const sheet = new bootstrap.Modal(document.getElementById("ticketDetailSheet"));
+            sheet.show();
+        }
+    </script>
+}

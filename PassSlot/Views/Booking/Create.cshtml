@@ -1,0 +1,287 @@
+﻿@model PassSlot.Models.ViewModels.QuickBookingViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Đặt sân nhanh 3 chạm";
+    var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+    var tomorrowStr = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+    var selectedDateStr = Model.SelectedDate.ToString("yyyy-MM-dd");
+    var initialHoursJson = JsonSerializer.Serialize(Model.InitialHours.Select(h => new
+    {
+        hour = h.Hour,
+        label = h.Label,
+        pricePerHour = h.PricePerHour,
+        priceRuleDescription = h.PriceRuleDescription,
+        isPastOrCutoff = h.IsPastOrCutoff,
+        disabledReason = h.DisabledReason,
+        availableCourts = h.AvailableCourts
+    }));
+}
+
+<div class="container py-2 py-md-3" style="max-width: 720px;">
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <a asp-controller="Home" asp-action="Index" class="btn btn-light border rounded-circle p-2 lh-1" title="Quay lại">
+                <i class="bi bi-arrow-left"></i>
+            </a>
+            <div>
+                <h1 class="h5 fw-bold mb-0 text-dark">Đặt sân nhanh 3 chạm</h1>
+                <div class="small text-muted">Tự động tra giá • Tự điền thông tin</div>
+            </div>
+        </div>
+    </div>
+
+    <form asp-action="Create" method="post" id="quickBookingForm">
+        @Html.AntiForgeryToken()
+        <div asp-validation-summary="All" class="alert alert-danger rounded-4 small py-2 mb-3 @(ViewData.ModelState.IsValid ? "d-none" : "")"></div>
+
+        <!-- VENUE BANNER / SELECTOR -->
+        <div class="card-modern p-3 mb-3">
+            <label class="form-label small fw-bold text-muted mb-1">
+                <i class="bi bi-geo-alt-fill text-danger me-1"></i>Cơ sở thể thao
+            </label>
+            <select asp-for="VenueId" id="venueSelect" class="form-select rounded-3 fw-semibold">
+                @foreach (var v in Model.AvailableVenues)
+                {
+                    <option value="@v.VenueId" selected="@(v.VenueId == Model.VenueId ? "selected" : null)">
+                        @v.VenueName — @v.Address
+                    </option>
+                }
+            </select>
+        </div>
+
+        <!-- CHẠM 1: CHỌN NGÀY -->
+        <div class="card-modern p-3 mb-3">
+            <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="ps-step-badge">1</span>
+                <span class="fw-bold text-dark">Chọn ngày chơi</span>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <button type="button"
+                        id="btnDateToday"
+                        class="btn btn-sm rounded-pill px-3 py-2 fw-bold @(selectedDateStr == todayStr ? "btn-brand" : "btn-light border")"
+                        onclick="selectQuickDate('@todayStr')">
+                    <i class="bi bi-sun-fill me-1"></i>Hôm nay (@DateTime.Today.ToString("dd/MM"))
+                </button>
+                <button type="button"
+                        id="btnDateTomorrow"
+                        class="btn btn-sm rounded-pill px-3 py-2 fw-bold @(selectedDateStr == tomorrowStr ? "btn-brand" : "btn-light border")"
+                        onclick="selectQuickDate('@tomorrowStr')">
+                    <i class="bi bi-calendar-event me-1"></i>Ngày mai (@DateTime.Today.AddDays(1).ToString("dd/MM"))
+                </button>
+                <input asp-for="SelectedDate"
+                       id="dateInput"
+                       type="date"
+                       min="@todayStr"
+                       value="@selectedDateStr"
+                       class="form-control form-control-sm rounded-pill w-auto ms-auto" />
+            </div>
+        </div>
+
+        <!-- CHẠM 2: CHỌN KHUNG GIỜ CÒN TRỐNG (CÓ SẴN GIÁ) & SÂN CON TRỐNG -->
+        <div class="card-modern p-3 mb-3">
+            <div class="d-flex align-items-center justify-content-between mb-2">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="ps-step-badge">2</span>
+                    <span class="fw-bold text-dark">Chạm khung giờ &amp; sân con trống</span>
+                </div>
+                <span id="availabilityLoading" class="small text-brand d-none">
+                    <span class="spinner-border spinner-border-sm me-1"></span>Đang tải...
+                </span>
+            </div>
+
+            <input type="hidden" asp-for="SelectedHour" id="selectedHourInput" />
+            <input type="hidden" asp-for="SelectedCourtNumber" id="selectedCourtInput" />
+            <input type="hidden" asp-for="DurationHours" id="durationHoursInput" value="1" />
+            <input type="hidden" asp-for="TotalPrice" id="totalPriceInput" />
+
+            <div id="hoursGrid" class="row g-2 mb-3"></div>
+
+            <div id="courtsSection" class="border-top pt-3 d-none">
+                <div class="small fw-bold text-muted mb-2">
+                    <i class="bi bi-trophy-fill text-brand me-1"></i>Chọn sân con trống (<span id="selectedHourLabel"></span>):
+                </div>
+                <div id="courtsChipList" class="d-flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+
+        <!-- CHẠM 3: XÁC NHẬN (TỰ ĐIỀN SẴN TÊN & SĐT) -->
+        <div class="card-modern p-3 mb-3">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <span class="ps-step-badge">3</span>
+                <span class="fw-bold text-dark">Thông tin &amp; Xác nhận</span>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-12 col-sm-6">
+                    <label asp-for="CustomerName" class="form-label small fw-semibold text-muted mb-1">Họ tên người chơi</label>
+                    <input asp-for="CustomerName" class="form-control rounded-3" required />
+                </div>
+                <div class="col-12 col-sm-6">
+                    <label asp-for="CustomerPhone" class="form-label small fw-semibold text-muted mb-1">Số điện thoại</label>
+                    <input asp-for="CustomerPhone" class="form-control rounded-3" required />
+                </div>
+            </div>
+
+            <div class="bg-light rounded-4 p-3 mb-3 border d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted">Tóm tắt lịch đặt</div>
+                    <div class="fw-bold text-dark" id="bookingSummaryText">Chưa chọn khung giờ</div>
+                    <div class="small text-brand" id="priceRuleDescText"></div>
+                </div>
+                <div class="text-end">
+                    <div class="small text-muted">Tổng tiền</div>
+                    <div class="fs-5 fw-bold text-danger" id="bookingTotalPriceText">0đ</div>
+                </div>
+            </div>
+
+            <button type="submit" id="confirmBookingBtn" class="btn btn-cta-yellow w-100 py-3 fs-6">
+                <i class="bi bi-check-circle-fill me-1"></i>XÁC NHẬN ĐẶT SÂN
+            </button>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script>
+        const todayStr = '@todayStr';
+        const tomorrowStr = '@tomorrowStr';
+        let hoursData = @Html.Raw(initialHoursJson);
+        let activeHour = @(Model.SelectedHour.HasValue ? Model.SelectedHour.Value.ToString() : "null");
+        let activeCourt = '@Html.Raw((Model.SelectedCourtNumber ?? "").Replace("'", "\\'"))';
+
+        const venueSelect = document.getElementById("venueSelect");
+        const dateInput = document.getElementById("dateInput");
+        const hoursGrid = document.getElementById("hoursGrid");
+        const courtsSection = document.getElementById("courtsSection");
+        const courtsChipList = document.getElementById("courtsChipList");
+        const selectedHourInput = document.getElementById("selectedHourInput");
+        const selectedCourtInput = document.getElementById("selectedCourtInput");
+        const totalPriceInput = document.getElementById("totalPriceInput");
+        const confirmBtn = document.getElementById("confirmBookingBtn");
+
+        function updateDatePillStyles(dateVal) {
+            const btnToday = document.getElementById("btnDateToday");
+            const btnTomorrow = document.getElementById("btnDateTomorrow");
+            btnToday.className = "btn btn-sm rounded-pill px-3 py-2 fw-bold " + (dateVal === todayStr ? "btn-brand" : "btn-light border");
+            btnTomorrow.className = "btn btn-sm rounded-pill px-3 py-2 fw-bold " + (dateVal === tomorrowStr ? "btn-brand" : "btn-light border");
+        }
+
+        function selectQuickDate(dateVal) {
+            dateInput.value = dateVal;
+            updateDatePillStyles(dateVal);
+            fetchAvailability();
+        }
+
+        async function fetchAvailability() {
+            const venueId = venueSelect.value;
+            const dateVal = dateInput.value;
+            const loader = document.getElementById("availabilityLoading");
+            loader.classList.remove("d-none");
+
+            try {
+                const res = await fetch(`/Booking/GetAvailability?venueId=${venueId}&date=${dateVal}`);
+                if (!res.ok) return;
+                const data = await res.json();
+                hoursData = data.hours || [];
+                const firstOpen = hoursData.find(h => !h.isPastOrCutoff && h.availableCourts.length > 0);
+                activeHour = firstOpen ? firstOpen.hour : null;
+                activeCourt = firstOpen ? firstOpen.availableCourts[0] : "";
+                renderHours();
+            } finally {
+                loader.classList.add("d-none");
+            }
+        }
+
+        function renderHours() {
+            hoursGrid.innerHTML = "";
+            if (!hoursData.length) {
+                hoursGrid.innerHTML = `<div class="col-12 text-center text-muted small py-3">Không có dữ liệu khung giờ.</div>`;
+                renderCourts(null);
+                return;
+            }
+
+            let selectedObj = null;
+
+            hoursData.forEach(h => {
+                const isSelected = activeHour === h.hour && !h.isPastOrCutoff;
+                if (isSelected) selectedObj = h;
+
+                const col = document.createElement("div");
+                col.className = "col-4 col-sm-3";
+
+                const priceK = Math.round(h.pricePerHour / 1000) + "k";
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "ps-slot-btn" + (isSelected ? " selected" : "");
+                btn.disabled = h.isPastOrCutoff;
+                btn.title = h.disabledReason || h.priceRuleDescription;
+                btn.innerHTML = `
+                    <div class="fw-bold small">${String(h.hour).padStart(2, '0')}:00</div>
+                    <div class="small fw-semibold ${h.isPastOrCutoff ? 'text-muted' : 'text-brand'}">${h.isPastOrCutoff ? (h.availableCourts.length === 0 ? 'Kín' : 'Qua giờ') : priceK}</div>
+                    ${!h.isPastOrCutoff ? `<div style="font-size:0.68rem" class="text-muted">Trống ${h.availableCourts.length}</div>` : ''}
+                `;
+                btn.onclick = () => {
+                    activeHour = h.hour;
+                    activeCourt = h.availableCourts[0] || "";
+                    renderHours();
+                };
+                col.appendChild(btn);
+                hoursGrid.appendChild(col);
+            });
+
+            renderCourts(selectedObj);
+        }
+
+        function renderCourts(hourObj) {
+            if (!hourObj || !hourObj.availableCourts.length) {
+                courtsSection.classList.add("d-none");
+                selectedHourInput.value = "";
+                selectedCourtInput.value = "";
+                totalPriceInput.value = "0";
+                document.getElementById("bookingSummaryText").textContent = "Chưa có khung giờ trống khả dụng";
+                document.getElementById("priceRuleDescText").textContent = "Vui lòng chọn ngày khác (ví dụ: Ngày mai).";
+                document.getElementById("bookingTotalPriceText").textContent = "0đ";
+                confirmBtn.disabled = true;
+                return;
+            }
+
+            if (!hourObj.availableCourts.includes(activeCourt)) {
+                activeCourt = hourObj.availableCourts[0];
+            }
+
+            courtsSection.classList.remove("d-none");
+            document.getElementById("selectedHourLabel").textContent = hourObj.label;
+            courtsChipList.innerHTML = "";
+
+            hourObj.availableCourts.forEach(cName => {
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "ps-court-chip" + (cName === activeCourt ? " selected" : "");
+                chip.textContent = cName;
+                chip.onclick = () => {
+                    activeCourt = cName;
+                    renderCourts(hourObj);
+                };
+                courtsChipList.appendChild(chip);
+            });
+
+            selectedHourInput.value = hourObj.hour;
+            selectedCourtInput.value = activeCourt;
+            totalPriceInput.value = hourObj.pricePerHour;
+
+            document.getElementById("bookingSummaryText").textContent = `${activeCourt} • ${hourObj.label} (${dateInput.value})`;
+            document.getElementById("priceRuleDescText").textContent = hourObj.priceRuleDescription;
+            document.getElementById("bookingTotalPriceText").textContent = Number(hourObj.pricePerHour).toLocaleString("vi-VN") + "đ";
+            confirmBtn.disabled = false;
+        }
+
+        venueSelect.addEventListener("change", fetchAvailability);
+        dateInput.addEventListener("change", () => {
+            updateDatePillStyles(dateInput.value);
+            fetchAvailability();
+        });
+
+        renderHours();
+    </script>
+}

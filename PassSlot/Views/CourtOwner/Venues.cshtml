@@ -1,0 +1,142 @@
+@model List<PassSlot.Models.ViewModels.VenueItemViewModel>
+@{
+    ViewData["Title"] = "Quản lý sân";
+    int totalUnitsSum = Model.Sum(v => v.TotalUnits);
+    int totalRulesSum = Model.Sum(v => v.PricingRulesCount);
+}
+
+<div class="d-flex align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-building-gear text-brand"></i>
+        <span>Quản lý sân</span>
+    </h1>
+    <a asp-action="CreateVenue" class="btn btn-cta-yellow btn-sm px-3 py-2">
+        <i class="bi bi-plus-lg me-1"></i>Thêm cơ sở
+    </a>
+</div>
+
+<!-- COMPACT KPI ROW -->
+<div class="row g-2 mb-3">
+    <div class="col-4">
+        <div class="ps-kpi-card p-3 text-center">
+            <div class="small text-muted fw-semibold">Cơ sở</div>
+            <div class="fs-4 fw-bold text-dark">@Model.Count</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="ps-kpi-card p-3 text-center">
+            <div class="small text-muted fw-semibold">Sân con</div>
+            <div class="fs-4 fw-bold text-brand">@totalUnitsSum</div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="ps-kpi-card p-3 text-center">
+            <div class="small text-muted fw-semibold">Bảng giá</div>
+            <div class="fs-4 fw-bold text-dark">@totalRulesSum</div>
+        </div>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="ps-app-card text-center py-5">
+        <i class="bi bi-building-add fs-1 text-muted d-block mb-2"></i>
+        <div class="fw-bold mb-1">Chưa có cơ sở sân nào</div>
+        <div class="small text-muted mb-3">Thêm cơ sở đầu tiên để cấu hình số sân con và bảng giá khung giờ.</div>
+        <a asp-action="CreateVenue" class="btn btn-brand btn-sm px-4">Thêm cơ sở mới</a>
+    </div>
+}
+else
+{
+    <!-- MOBILE CARD LIST (< 768px) — ZERO TABLES -->
+    <div class="d-flex flex-column gap-3 d-md-none">
+        @foreach (var venue in Model)
+        {
+            <div class="ps-app-card">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div class="min-w-0">
+                        <div class="fw-bold text-dark fs-6">@venue.VenueName</div>
+                        <div class="small text-secondary text-truncate">
+                            <i class="bi bi-geo-alt-fill text-danger me-1"></i>@venue.Address
+                        </div>
+                    </div>
+                    <span class="badge bg-success-subtle text-success rounded-pill px-2 py-1 flex-shrink-0">
+                        @venue.TotalUnits sân
+                    </span>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-3">
+                    <span><i class="bi bi-telephone me-1"></i>@venue.ContactPhone</span>
+                    <span>•</span>
+                    @if (venue.PricingRulesCount > 0)
+                    {
+                        <span class="text-brand fw-semibold"><i class="bi bi-tags-fill me-1"></i>@venue.PricingRulesCount khung giá</span>
+                    }
+                    else
+                    {
+                        <span class="text-warning fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Chưa cấu hình giá</span>
+                    }
+                </div>
+
+                <div class="d-flex gap-2">
+                    <a asp-action="EditVenue" asp-route-id="@venue.VenueId" class="btn btn-brand btn-sm flex-grow-1 py-2">
+                        <i class="bi bi-sliders me-1"></i>Cấu hình &amp; Bảng giá
+                    </a>
+                    <a asp-action="Index" asp-route-venueId="@venue.VenueId" class="btn btn-light border btn-sm px-3 py-2 fw-semibold" title="Xem sân trống">
+                        <i class="bi bi-grid-3x3-gap-fill text-brand"></i>
+                    </a>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- DESKTOP STREAMLINED TABLE (>= 768px) -->
+    <div class="card-modern overflow-hidden d-none d-md-block">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Cơ sở sân &amp; Địa chỉ</th>
+                        <th>Liên hệ</th>
+                        <th class="text-center">Sân con</th>
+                        <th class="text-center">Khung giá</th>
+                        <th class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var venue in Model)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@venue.VenueName</div>
+                                <div class="small text-muted"><i class="bi bi-geo-alt text-danger me-1"></i>@venue.Address</div>
+                            </td>
+                            <td>
+                                <div class="small fw-semibold">@(venue.ManagerName ?? "Quản lý")</div>
+                                <div class="small text-muted font-monospace">@venue.ContactPhone</div>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-success-subtle text-success rounded-pill px-3 py-1 fw-bold">@venue.TotalUnits sân</span>
+                            </td>
+                            <td class="text-center">
+                                @if (venue.PricingRulesCount > 0)
+                                {
+                                    <span class="badge bg-light text-dark border rounded-pill px-2 py-1">@venue.PricingRulesCount quy tắc</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-dark rounded-pill px-2 py-1">Chưa cấu hình</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="EditVenue" asp-route-id="@venue.VenueId" class="btn btn-brand btn-sm">
+                                    <i class="bi bi-sliders me-1"></i>Cấu hình &amp; Giá
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

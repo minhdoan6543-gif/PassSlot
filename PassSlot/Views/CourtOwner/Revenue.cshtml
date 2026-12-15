@@ -1,0 +1,322 @@
+@model PassSlot.Models.ViewModels.CourtOwnerRevenueViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Doanh thu";
+    var selectedDateStr = Model.SelectedDate.ToString("yyyy-MM-dd");
+    var chartLabelsJson = JsonSerializer.Serialize(Model.Last7Days.Select(d => d.Label));
+    var chartCounterJson = JsonSerializer.Serialize(Model.Last7Days.Select(d => d.CounterRevenue));
+    var chartPassJson = JsonSerializer.Serialize(Model.Last7Days.Select(d => d.PassRevenue));
+}
+
+@if (Model.SelectedVenue == null || !Model.OwnedVenues.Any())
+{
+    <div class="ps-app-card text-center py-5">
+        <i class="bi bi-wallet2 fs-1 text-muted d-block mb-2"></i>
+        <div class="fw-bold mb-1">Chưa có cơ sở sân nào</div>
+        <div class="small text-muted mb-3">Tạo cơ sở sân mới để bắt đầu theo dõi doanh thu.</div>
+        <a asp-action="CreateVenue" class="btn btn-brand btn-sm px-4">Thêm cơ sở sân</a>
+    </div>
+}
+else
+{
+    <!-- COMPACT HEADER & FILTER BAR -->
+    <div class="ps-app-card mb-3">
+        <form method="get" asp-action="Revenue" id="revenueFilterForm" class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+            <div class="min-w-0">
+                @if (Model.IsSingleVenueOwner)
+                {
+                    <input type="hidden" name="venueId" value="@Model.SelectedVenue.VenueId" />
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="ps-brand-icon" style="width:30px;height:30px;">
+                            <i class="bi bi-cash-stack small"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h1 class="h6 fw-bold mb-0 text-dark text-truncate">Doanh thu • @Model.SelectedVenue.VenueName</h1>
+                            <div class="small text-muted">Ngày @Model.SelectedDate.ToString("dd/MM/yyyy") • Tháng @Model.SelectedMonth/@Model.SelectedYear</div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <select name="venueId" class="form-select form-select-sm fw-bold rounded-3" onchange="document.getElementById('revenueFilterForm').submit()">
+                        @foreach (var venue in Model.OwnedVenues)
+                        {
+                            <option value="@venue.VenueId" selected="@(venue.VenueId == Model.SelectedVenue.VenueId ? "selected" : null)">
+                                @venue.VenueName
+                            </option>
+                        }
+                    </select>
+                }
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <input type="date" name="date" class="form-control form-control-sm rounded-pill w-auto" value="@selectedDateStr" onchange="document.getElementById('revenueFilterForm').submit()" />
+                <select name="month" class="form-select form-select-sm rounded-pill w-auto" onchange="document.getElementById('revenueFilterForm').submit()">
+                    @for (int m = 1; m <= 12; m++)
+                    {
+                        <option value="@m" selected="@(m == Model.SelectedMonth ? "selected" : null)">Tháng @m</option>
+                    }
+                </select>
+                <input type="hidden" name="year" value="@Model.SelectedYear" />
+            </div>
+        </form>
+    </div>
+
+    <!-- 3 PROMINENT KPI CARDS: HÔM NAY | THÁNG NÀY | TỔNG LƯỢT ĐẶT/PASS -->
+    <div class="row g-3 mb-3">
+        <!-- KPI 1: HÔM NAY -->
+        <div class="col-12 col-md-4">
+            <div class="ps-kpi-card kpi-featured">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-semibold text-white-50">Hôm nay (@Model.SelectedDate.ToString("dd/MM"))</span>
+                    <i class="bi bi-wallet2 fs-5 text-warning"></i>
+                </div>
+                <div class="fs-3 fw-bold mb-1">@Model.DailyTotalRevenue.ToString("N0")đ</div>
+                <div class="small text-white-50 d-flex justify-content-between">
+                    <span>Quầy: @Model.DailyCounterRevenue.ToString("N0")đ</span>
+                    <span>Pass: @Model.DailyPassSlotRevenue.ToString("N0")đ</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 2: THÁNG NÀY -->
+        <div class="col-6 col-md-4">
+            <div class="ps-kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-semibold text-muted">Tháng @Model.SelectedMonth/@Model.SelectedYear</span>
+                    <i class="bi bi-graph-up-arrow text-brand"></i>
+                </div>
+                <div class="fs-4 fw-bold text-brand mb-1">@Model.MonthlyTotalRevenue.ToString("N0")đ</div>
+                <div class="small text-muted text-truncate">
+                    Pass: @Model.MonthlyPassSlotRevenue.ToString("N0")đ
+                </div>
+            </div>
+        </div>
+
+        <!-- KPI 3: TỔNG LƯỢT ĐẶT / PASS -->
+        <div class="col-6 col-md-4">
+            <div class="ps-kpi-card">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="small fw-semibold text-muted">Tổng lượt đặt/Pass</span>
+                    <i class="bi bi-ticket-perforated-fill text-warning"></i>
+                </div>
+                <div class="fs-4 fw-bold text-dark mb-1">
+                    @Model.MonthlyTotalTransactions <span class="small fw-normal text-muted">lượt</span>
+                </div>
+                <div class="small text-muted">
+                    @Model.MonthlyBookingCount đặt • @Model.MonthlyPassCount Pass
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7-DAY BAR CHART (Chart.js CDN, portrait-optimized) -->
+    <div class="ps-app-card mb-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <h2 class="h6 fw-bold mb-0 text-dark">
+                <i class="bi bi-bar-chart-fill text-brand me-1"></i>Doanh thu 7 ngày gần nhất
+            </h2>
+            <span class="small text-muted">Đơn vị: VNĐ</span>
+        </div>
+        <div class="ps-chart-wrap">
+            <canvas id="revenue7DayChart"></canvas>
+        </div>
+    </div>
+
+    <!-- DAILY TRANSACTIONS: MOBILE CARDS (< 768px) & DESKTOP TABLES (>= 768px) -->
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0 text-dark">
+            Giao dịch ngày @Model.SelectedDate.ToString("dd/MM/yyyy")
+            <span class="text-muted fw-normal">(@Model.DailyTotalTransactions)</span>
+        </h2>
+    </div>
+
+    @if (!Model.DailyBookings.Any() && !Model.DailyPassSlots.Any())
+    {
+        <div class="ps-app-card text-center py-4 text-muted small">
+            Chưa có giao dịch đặt sân hoặc PassSlot nào trong ngày @Model.SelectedDate.ToString("dd/MM/yyyy").
+        </div>
+    }
+    else
+    {
+        <!-- MOBILE CARD LIST (< 768px) — ZERO TABLES -->
+        <div class="d-flex flex-column gap-2 d-md-none mb-3">
+            @foreach (var b in Model.DailyBookings)
+            {
+                <div class="ps-app-card py-3">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div class="fw-bold text-dark">@b.CourtNumber • @b.StartTime.ToString(@"hh\:mm") - @b.EndTime.ToString(@"hh\:mm")</div>
+                        <span class="badge bg-success-subtle text-success rounded-pill">Đặt sân</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-secondary">@b.CustomerName</span>
+                        <strong class="text-brand fs-6">@b.TotalPrice.ToString("N0")đ</strong>
+                    </div>
+                </div>
+            }
+
+            @foreach (var s in Model.DailyPassSlots)
+            {
+                <div class="ps-app-card py-3 border-start border-4 border-warning">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div class="fw-bold text-dark">@s.CourtNumber • @s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm")</div>
+                        <span class="badge bg-warning text-dark rounded-pill">PassSlot</span>
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center small">
+                        <span class="text-secondary">@(s.BuyerUserId ?? "Khách Pass") • <code>@s.CheckInQrToken</code></span>
+                        <strong class="text-success fs-6">@s.CurrentAskedPrice.ToString("N0")đ</strong>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- DESKTOP STREAMLINED TABLES (>= 768px) -->
+        <div class="row g-3 d-none d-md-flex">
+            <div class="col-lg-6">
+                <div class="card-modern overflow-hidden h-100">
+                    <div class="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small">Đặt sân (@Model.DailyBookings.Count)</span>
+                        <span class="fw-bold small text-brand">@Model.DailyCounterRevenue.ToString("N0")đ</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Khung giờ</th>
+                                    <th>Sân</th>
+                                    <th>Khách hàng</th>
+                                    <th class="text-end">Số tiền</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.DailyBookings.Any())
+                                {
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Không có đơn đặt sân.</td></tr>
+                                }
+                                @foreach (var b in Model.DailyBookings)
+                                {
+                                    <tr>
+                                        <td class="fw-semibold">@b.StartTime.ToString(@"hh\:mm") - @b.EndTime.ToString(@"hh\:mm")</td>
+                                        <td><span class="badge bg-light text-dark border">@b.CourtNumber</span></td>
+                                        <td>@b.CustomerName</td>
+                                        <td class="text-end fw-bold text-brand">@b.TotalPrice.ToString("N0")đ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-6">
+                <div class="card-modern overflow-hidden h-100">
+                    <div class="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small">PassSlot đã Check-in (@Model.DailyPassSlots.Count)</span>
+                        <span class="fw-bold small text-success">@Model.DailyPassSlotRevenue.ToString("N0")đ</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 small">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Mã QR</th>
+                                    <th>Khung giờ</th>
+                                    <th>Người mua</th>
+                                    <th class="text-end">Giải ngân</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.DailyPassSlots.Any())
+                                {
+                                    <tr><td colspan="4" class="text-center py-4 text-muted">Không có suất PassSlot check-in.</td></tr>
+                                }
+                                @foreach (var s in Model.DailyPassSlots)
+                                {
+                                    <tr>
+                                        <td><code class="fw-bold text-brand">@s.CheckInQrToken</code></td>
+                                        <td>@s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm") (@s.CourtNumber)</td>
+                                        <td>@(s.BuyerUserId ?? "Khách Pass")</td>
+                                        <td class="text-end fw-bold text-success">@s.CurrentAskedPrice.ToString("N0")đ</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+    @if (Model.SelectedVenue != null && Model.OwnedVenues.Any())
+    {
+        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const canvas = document.getElementById("revenue7DayChart");
+                if (!canvas || typeof Chart === "undefined") return;
+
+                const labels = @Html.Raw(chartLabelsJson);
+                const counterData = @Html.Raw(chartCounterJson);
+                const passData = @Html.Raw(chartPassJson);
+
+                new Chart(canvas, {
+                    type: "bar",
+                    data: {
+                        labels: labels,
+                        datasets: [
+                            {
+                                label: "Đặt sân",
+                                data: counterData,
+                                backgroundColor: "#0f766e",
+                                borderRadius: 6,
+                                maxBarThickness: 28
+                            },
+                            {
+                                label: "PassSlot",
+                                data: passData,
+                                backgroundColor: "#eab308",
+                                borderRadius: 6,
+                                maxBarThickness: 28
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                position: "bottom",
+                                labels: { boxWidth: 12, font: { size: 12, weight: "600" } }
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (ctx) {
+                                        return `${ctx.dataset.label}: ${Number(ctx.raw).toLocaleString("vi-VN")}đ`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                stacked: true,
+                                grid: { display: false }
+                            },
+                            y: {
+                                stacked: true,
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function (val) {
+                                        if (val >= 1000000) return (val / 1000000).toFixed(1) + "tr";
+                                        if (val >= 1000) return Math.round(val / 1000) + "k";
+                                        return val;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            })();
+        </script>
+    }
+}

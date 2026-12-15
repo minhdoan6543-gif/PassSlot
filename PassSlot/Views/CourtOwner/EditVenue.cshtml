@@ -1,0 +1,254 @@
+@model PassSlot.Models.ViewModels.VenueEditViewModel
+@{
+    ViewData["Title"] = "Cấu hình Sân & Bảng giá: " + Model.VenueName;
+}
+
+<div class="row align-items-center mb-3">
+    <div class="col-md-7">
+        <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-sliders text-primary"></i>
+            <span>Cấu hình Cụm Sân & Bảng giá: <span class="text-primary">@Model.VenueName</span></span>
+        </h4>
+        <p class="text-secondary small mb-0">
+            Chỉnh sửa thông tin cơ sở và thiết lập biểu phí theo từng khung giờ trong ngày (sáng rẻ, giờ vàng cao điểm, cuối tuần).
+        </p>
+    </div>
+    <div class="col-md-5 text-md-end mt-2 mt-md-0">
+        <a asp-action="Venues" class="btn btn-outline-secondary btn-sm shadow-sm">
+            <i class="bi bi-arrow-left me-1"></i> Danh sách cụm sân
+        </a>
+        <a asp-action="Index" asp-route-venueId="@Model.VenueId" class="btn btn-outline-primary btn-sm shadow-sm ms-1">
+            <i class="bi bi-grid-3x3-gap me-1"></i> Xem Ma trận Lịch
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- CỘT 1: THÔNG TIN CƠ SỞ SÂN -->
+    <div class="col-lg-5">
+        <div class="card card-modern border shadow-sm bg-white p-4 h-100">
+            <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-dark">
+                <i class="bi bi-building text-primary"></i>
+                <span>1. Thông tin Cụm Sân</span>
+            </h5>
+
+            <div class="alert alert-info border-0 py-2 small mb-3">
+                <i class="bi bi-info-circle me-1"></i>
+                Khi bạn thay đổi <strong>Số lượng sân con</strong>, Ma trận Lịch sẽ tự động co giãn đúng số hàng tương ứng.
+            </div>
+
+            <form asp-action="EditVenue" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="VenueId" />
+                <input type="hidden" asp-for="CategoryId" />
+                <input type="hidden" asp-for="IsVerifiedPartner" />
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="mb-3">
+                    <label asp-for="VenueName" class="form-label fw-semibold small">Tên Cụm Sân / CLB</label>
+                    <input asp-for="VenueName" class="form-control" />
+                    <span asp-validation-for="VenueName" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label fw-semibold small">Địa chỉ</label>
+                    <input asp-for="Address" class="form-control" />
+                    <span asp-validation-for="Address" class="text-danger small"></span>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="ContactPhone" class="form-label fw-semibold small">Hotline liên hệ</label>
+                        <input asp-for="ContactPhone" class="form-control" />
+                        <span asp-validation-for="ContactPhone" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="ManagerName" class="form-label fw-semibold small">Người quản lý</label>
+                        <input asp-for="ManagerName" class="form-control" />
+                    </div>
+                </div>
+
+                <div class="row g-2 mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="TotalUnits" class="form-label fw-semibold small">
+                            Số sân thi đấu (TotalUnits)
+                        </label>
+                        <div class="input-group">
+                            <input asp-for="TotalUnits" type="number" class="form-control fw-bold text-primary" min="1" max="50" />
+                            <span class="input-group-text">sân</span>
+                        </div>
+                        <span asp-validation-for="TotalUnits" class="text-danger small"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="PricingSummary" class="form-label fw-semibold small">Tóm tắt giá</label>
+                        <input asp-for="PricingSummary" class="form-control" placeholder="60k - 120k/h" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="PromoNotes" class="form-label fw-semibold small">Ghi chú ưu đãi</label>
+                    <textarea asp-for="PromoNotes" class="form-control" rows="2"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100 shadow-sm">
+                    <i class="bi bi-save me-1"></i> Lưu thông tin cụm sân
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- CỘT 2: BẢNG GIÁ THEO KHUNG GIỜ (VENUE PRICING RULES) -->
+    <div class="col-lg-7">
+        <div class="card card-modern border shadow-sm bg-white p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
+                    <i class="bi bi-clock-history text-primary"></i>
+                    <span>2. Bảng giá theo Khung giờ (Pricing Rules)</span>
+                </h5>
+                <span class="badge bg-primary fs-7">@Model.PricingRules.Count khung giờ</span>
+            </div>
+
+            <p class="text-secondary small mb-3">
+                Hệ thống tự động tra bảng này khi chủ sân bấm ô giờ trống trên Ma trận để điền sẵn tổng tiền đặt tại quầy.
+            </p>
+
+            <!-- FORM THÊM QUY TẮC GIÁ MỚI -->
+            <div class="p-3 bg-light rounded-3 border mb-4">
+                <div class="fw-semibold small text-primary mb-2">
+                    <i class="bi bi-plus-circle me-1"></i>Thêm khung giờ định giá mới:
+                </div>
+                <form asp-action="AddPricingRule" method="post" class="row g-2 align-items-end">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="VenueId" value="@Model.VenueId" />
+
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small fw-semibold text-muted mb-1">Từ giờ</label>
+                        <input type="time" name="StartTime" class="form-control form-control-sm" value="17:00" step="3600" required />
+                    </div>
+
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small fw-semibold text-muted mb-1">Đến giờ</label>
+                        <input type="time" name="EndTime" class="form-control form-control-sm" value="20:00" step="3600" required />
+                    </div>
+
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small fw-semibold text-muted mb-1">Áp dụng</label>
+                        <select name="DayType" class="form-select form-select-sm">
+                            <option value="1">Ngày thường (T2-T6)</option>
+                            <option value="2">Cuối tuần (T7-CN)</option>
+                            <option value="0">Tất cả các ngày</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3 col-6">
+                        <label class="form-label small fw-semibold text-muted mb-1">Loại suất</label>
+                        <select name="SlotType" class="form-select form-select-sm">
+                            <option value="0">Vãng lai (Khách lẻ)</option>
+                            <option value="1">Cố định (Khách quen)</option>
+                            <option value="2">Đánh ghép (Giao lưu)</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-8 col-7">
+                        <label class="form-label small fw-semibold text-muted mb-1">Giá thuê mỗi giờ (VNĐ/h)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" name="PricePerHour" class="form-control fw-bold text-success" value="100000" step="10000" min="10000" required />
+                            <span class="input-group-text">đ/h</span>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 col-5">
+                        <button type="submit" class="btn btn-success btn-sm w-100 shadow-sm">
+                            <i class="bi bi-plus-lg me-1"></i> Lưu khung giờ
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- DANH SÁCH CÁC QUY TẮC GIÁ HIỆN CÓ -->
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th scope="col">Khung giờ</th>
+                            <th scope="col">Áp dụng</th>
+                            <th scope="col">Loại suất</th>
+                            <th scope="col" class="text-end">Giá VNĐ/h</th>
+                            <th scope="col" class="text-end">Xóa</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.PricingRules.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-4 text-muted small">
+                                    <i class="bi bi-info-circle me-1"></i>Chưa có khung giờ riêng nào. Hệ thống đang áp dụng mức giá tiêu chuẩn mặc định (80.000 đ/h).
+                                </td>
+                            </tr>
+                        }
+                        @foreach (var rule in Model.PricingRules)
+                        {
+                            <tr>
+                                <td class="fw-bold font-monospace">
+                                    <i class="bi bi-clock me-1 text-primary"></i>@rule.TimeWindowFormatted
+                                </td>
+                                <td>
+                                    @if (rule.DayType == PassSlot.Models.ApplicableDayType.Weekdays)
+                                    {
+                                        <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle">
+                                            Ngày thường (T2-T6)
+                                        </span>
+                                    }
+                                    else if (rule.DayType == PassSlot.Models.ApplicableDayType.Weekends)
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-dark border border-warning-subtle">
+                                            Cuối tuần (T7-CN)
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary border">
+                                            Tất cả các ngày
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (rule.SlotType == PassSlot.Models.CourtSlotType.Casual)
+                                    {
+                                        <span class="badge bg-light text-dark border">Vãng lai</span>
+                                    }
+                                    else if (rule.SlotType == PassSlot.Models.CourtSlotType.Fixed)
+                                    {
+                                        <span class="badge bg-info bg-opacity-10 text-info border border-info-subtle">Cố định</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle">Đánh ghép</span>
+                                    }
+                                </td>
+                                <td class="text-end fw-bold text-success font-monospace">
+                                    @rule.PricePerHour.ToString("N0") đ
+                                </td>
+                                <td class="text-end">
+                                    <form method="post" asp-action="DeletePricingRule" class="d-inline"
+                                          onsubmit="return confirm('Bạn có chắc chắn muốn xóa khung giờ @rule.TimeWindowFormatted?');">
+                                        @Html.AntiForgeryToken()
+                                        <input type="hidden" name="ruleId" value="@rule.RuleId" />
+                                        <input type="hidden" name="venueId" value="@Model.VenueId" />
+                                        <button type="submit" class="btn btn-outline-danger btn-xs py-0 px-2 border-0" title="Xóa khung giờ">
+                                            <i class="bi bi-trash3 text-danger"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

@@ -1,0 +1,93 @@
+@model PassSlot.Models.ViewModels.VenueEditViewModel
+@{
+    ViewData["Title"] = "Thêm cơ sở sân mới";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h4 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle-fill text-primary"></i>
+                <span>Thêm Cơ sở Sân Thể thao Mới</span>
+            </h4>
+            <a asp-action="Venues" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại danh sách
+            </a>
+        </div>
+
+        <div class="card card-modern border shadow-sm bg-white p-4">
+            <form asp-action="CreateVenue" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-12">
+                        <label asp-for="VenueName" class="form-label fw-semibold small">
+                            <i class="bi bi-buildings text-primary me-1"></i>Tên Cụm sân / CLB
+                        </label>
+                        <input asp-for="VenueName" class="form-control" placeholder="Ví dụ: Sân Cầu Lông Bắc Sơn Sport Arena" autofocus />
+                        <span asp-validation-for="VenueName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="Address" class="form-label fw-semibold small">
+                            <i class="bi bi-geo-alt text-danger me-1"></i>Địa chỉ đầy đủ
+                        </label>
+                        <input asp-for="Address" class="form-control" placeholder="Ví dụ: Đường Hoàng Văn Thụ, Phường Hoàng Văn Thụ, TP. Thái Nguyên" />
+                        <span asp-validation-for="Address" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="ContactPhone" class="form-label fw-semibold small">
+                            <i class="bi bi-telephone text-primary me-1"></i>Số điện thoại Hotline
+                        </label>
+                        <input asp-for="ContactPhone" class="form-control" placeholder="Ví dụ: 0912345678" />
+                        <span asp-validation-for="ContactPhone" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="ManagerName" class="form-label fw-semibold small">
+                            <i class="bi bi-person text-secondary me-1"></i>Họ tên Người quản lý
+                        </label>
+                        <input asp-for="ManagerName" class="form-control" placeholder="Ví dụ: Nguyễn Văn Tuấn" />
+                        <span asp-validation-for="ManagerName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="TotalUnits" class="form-label fw-semibold small">
+                            <i class="bi bi-grid-3x3-gap text-success me-1"></i>Số lượng sân thi đấu con (TotalUnits)
+                        </label>
+                        <input asp-for="TotalUnits" type="number" class="form-control fw-bold" min="1" max="50" />
+                        <span class="text-muted small">Quyết định số hàng sân con trên Ma trận Lịch.</span>
+                        <span asp-validation-for="TotalUnits" class="text-danger small d-block"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="PricingSummary" class="form-label fw-semibold small">
+                            <i class="bi bi-tag text-info me-1"></i>Khoảng giá tóm tắt
+                        </label>
+                        <input asp-for="PricingSummary" class="form-control" placeholder="Ví dụ: 60k - 120k/h" />
+                    </div>
+
+                    <div class="col-md-12">
+                        <label asp-for="PromoNotes" class="form-label fw-semibold small">
+                            <i class="bi bi-gift text-warning me-1"></i>Ghi chú / Ưu đãi (Tùy chọn)
+                        </label>
+                        <textarea asp-for="PromoNotes" class="form-control" rows="2" placeholder="Ví dụ: Miễn phí nước uống cho khách đặt cố định theo tháng..."></textarea>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4 pt-2 border-top">
+                    <a asp-action="Venues" class="btn btn-outline-secondary">Hủy bỏ</a>
+                    <button type="submit" class="btn btn-primary px-4 shadow-sm">
+                        <i class="bi bi-check2-circle me-1"></i> Lưu & Chuyển sang Cấu hình Bảng giá
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

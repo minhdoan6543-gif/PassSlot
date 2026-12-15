@@ -1,0 +1,617 @@
+@model PassSlot.Models.ViewModels.CourtScheduleMatrixViewModel
+@{
+    ViewData["Title"] = "Sân trống - Chủ sân";
+    var todayStr = DateTime.Today.ToString("yyyy-MM-dd");
+    var tomorrowStr = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+    var currentSelectedDateStr = Model.SelectedDate.ToString("yyyy-MM-dd");
+    int totalCourtsCount = Model.Courts.Count;
+    int defaultHour = Model.DefaultActiveHour;
+}
+
+@if (Model.SelectedVenue == null || !Model.AvailableVenues.Any())
+{
+    <div class="card-modern p-4 p-md-5 text-center my-3">
+        <div class="mb-3">
+            <span class="d-inline-flex p-3 bg-success-subtle text-brand rounded-circle">
+                <i class="bi bi-building-exclamation fs-1"></i>
+            </span>
+        </div>
+        <h4 class="fw-bold">Bạn chưa có cơ sở sân nào</h4>
+        <p class="text-secondary small mb-4">
+            Tài khoản hiện chưa được gán quản lý cơ sở nào. Hãy tạo cơ sở mới hoặc liên hệ Admin.
+        </p>
+        <a asp-action="CreateVenue" class="btn btn-brand px-4 py-2">
+            <i class="bi bi-plus-lg me-1"></i>Thêm cơ sở sân mới
+        </a>
+    </div>
+}
+else
+{
+    <!-- DECLUTTERED HEADER: Hides venue dropdown if owner owns only 1 venue; no Refresh button; no 5-line legend -->
+    <div class="card-modern p-3 mb-3">
+        <form method="get" asp-action="Index" id="ownerFilterForm" class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-2">
+            <div class="min-w-0">
+                @if (Model.IsSingleVenueOwner)
+                {
+                    <input type="hidden" name="venueId" value="@Model.SelectedVenueId" />
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="ps-brand-icon" style="width:30px;height:30px;">
+                            <i class="bi bi-building-fill small"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <h1 class="h6 fw-bold mb-0 text-dark text-truncate">@Model.SelectedVenue.VenueName</h1>
+                            <div class="small text-muted text-truncate">@totalCourtsCount sân • @Model.SelectedVenue.Address</div>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <select name="venueId" class="form-select form-select-sm fw-bold rounded-3" onchange="document.getElementById('ownerFilterForm').submit()">
+                        @foreach (var venue in Model.AvailableVenues)
+                        {
+                            <option value="@venue.VenueId" selected="@(venue.VenueId == Model.SelectedVenueId ? "selected" : null)">
+                                @venue.VenueName (@venue.TotalUnits sân)
+                            </option>
+                        }
+                    </select>
+                }
+            </div>
+
+            <!-- COMPACT DATE BAR -->
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+                <a href="@Url.Action("Index", new { venueId = Model.SelectedVenueId, date = todayStr })"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(currentSelectedDateStr == todayStr ? "btn-brand" : "btn-light border")">
+                    Hôm nay
+                </a>
+                <a href="@Url.Action("Index", new { venueId = Model.SelectedVenueId, date = tomorrowStr })"
+                   class="btn btn-sm rounded-pill px-3 fw-semibold @(currentSelectedDateStr == tomorrowStr ? "btn-brand" : "btn-light border")">
+                    Ngày mai
+                </a>
+                <input type="date"
+                       name="date"
+                       class="form-control form-control-sm rounded-pill w-auto"
+                       value="@currentSelectedDateStr"
+                       onchange="document.getElementById('ownerFilterForm').submit()" />
+            </div>
+        </form>
+    </div>
+
+    <!-- ================================================================
+         MOBILE VIEW (< 768px): Instant Current Hour + 3-Column Square Grid
+         ================================================================ -->
+    <div class="d-block d-md-none">
+        <!-- Past-hour toggle (only shown on Today) -->
+        @if (Model.IsToday)
+        {
+            <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                <span class="small fw-bold text-muted">Chọn khung giờ</span>
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="togglePastHours" />
+                    <label class="form-check-label small text-muted fw-semibold" for="togglePastHours">Xem giờ đã qua</label>
+                </div>
+            </div>
+        }
+
+        <!-- Horizontal Scrollable Hour Selector Strip -->
+        <div class="ps-hour-strip mb-2" id="mobileHourStrip">
+            @foreach (var hour in Model.OperatingHours)
+            {
+                bool isPast = Model.IsToday && hour < Model.CurrentHourNow;
+                int availCount = Model.CountAvailableCourtsAtHour(hour);
+                bool isDefault = hour == defaultHour;
+                <button type="button"
+                        class="ps-hour-pill @(isDefault ? "active" : "") @(isPast ? "is-past d-none" : "")"
+                        data-hour="@hour"
+                        data-is-past="@(isPast ? "true" : "false")"
+                        data-avail="@availCount"
+                        onclick="selectMobileHour(@hour)">
+                    <div class="hour-label">@($"{hour:D2}:00")</div>
+                    <div class="hour-avail">Trống @availCount/@totalCourtsCount</div>
+                </button>
+            }
+        </div>
+
+        <!-- 1-Line Summary + "Chỉ xem sân trống" Quick Filter -->
+        <div class="d-flex align-items-center justify-content-between gap-2 bg-white rounded-4 px-3 py-2 mb-3 border shadow-sm">
+            <div class="small fw-bold text-dark" id="mobileHourSummaryText">
+                Khung @($"{defaultHour:D2}:00"): Còn @Model.CountAvailableCourtsAtHour(defaultHour)/@totalCourtsCount sân trống
+            </div>
+            <button type="button"
+                    id="btnFilterEmptyOnly"
+                    class="btn btn-sm btn-outline-success rounded-pill px-2 py-1 fw-bold flex-shrink-0"
+                    style="font-size: 0.75rem;"
+                    onclick="toggleEmptyOnlyFilter()">
+                Chỉ xem sân trống
+            </button>
+        </div>
+
+        <!-- 3-Column Thumb-Friendly Court Tile Grid (Per Hour Panel) -->
+        @foreach (var hour in Model.OperatingHours)
+        {
+            bool isDefault = hour == defaultHour;
+            <div class="ps-court-grid-3 mobile-hour-panel @(isDefault ? "" : "d-none")" data-hour-panel="@hour">
+                @foreach (var court in Model.Courts)
+                {
+                    var cell = Model.GetCell(court, hour);
+                    string shortCourtName = court.Replace("Sân số ", "Sân ");
+
+                    if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Empty)
+                    {
+                        <button type="button"
+                                class="ps-court-tile slot-empty"
+                                data-status="empty"
+                                onclick="openEmptySlotModal('@Html.Raw(court.Replace("'", "\\'"))', @hour)">
+                            <span class="tile-court-name">@shortCourtName</span>
+                            <i class="bi bi-plus-circle-fill fs-4"></i>
+                            <span class="tile-status-text">Trống</span>
+                        </button>
+                    }
+                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Booked)
+                    {
+                        <button type="button"
+                                class="ps-court-tile slot-booked"
+                                data-status="booked"
+                                onclick="openBookedSlotModal(@(cell.BookingId ?? 0), '@Html.Raw(court.Replace("'", "\\'"))', '@cell.TimeRangeFormatted', '@Html.Raw((cell.CustomerName ?? "").Replace("'", "\\'"))', '@(cell.CustomerPhone ?? "")', @cell.DisplayPrice, @(cell.CanTransferToPassSlot ? "true" : "false"))">
+                            <span class="tile-court-name">@shortCourtName</span>
+                            <span class="tile-status-text">Đã đặt</span>
+                            <span class="tile-sub">@cell.CustomerName</span>
+                        </button>
+                    }
+                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Listed)
+                    {
+                        <a asp-action="Market"
+                           asp-route-venueId="@Model.SelectedVenueId"
+                           class="ps-court-tile slot-listed"
+                           data-status="listed">
+                            <span class="tile-court-name">@shortCourtName</span>
+                            <span class="tile-status-text">Đang Pass</span>
+                            <span class="tile-sub">@($"{Math.Round(cell.DisplayPrice / 1000)}k")</span>
+                        </a>
+                    }
+                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.EscrowPaid)
+                    {
+                        <a asp-action="CheckIn"
+                           asp-route-qrToken="@cell.CheckInQrToken"
+                           class="ps-court-tile slot-escrow"
+                           data-status="escrow">
+                            <span class="tile-court-name">@shortCourtName</span>
+                            <i class="bi bi-qr-code fs-5"></i>
+                            <span class="tile-status-text">Chờ QR</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="ps-court-tile slot-checkedin" data-status="checkedin">
+                            <span class="tile-court-name">@shortCourtName</span>
+                            <i class="bi bi-check2-all fs-5"></i>
+                            <span class="tile-status-text">Đã vào</span>
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        <div id="mobileNoEmptyNotice" class="card-modern p-4 text-center text-muted small d-none mt-2">
+            Không còn sân trống ở khung giờ này. Hãy chọn khung giờ khác trên dải giờ phía trên.
+        </div>
+    </div>
+
+    <!-- ================================================================
+         DESKTOP VIEW (>= 768px): Streamlined Full Matrix with 4 Unified Colors
+         ================================================================ -->
+    <div class="d-none d-md-block">
+        <div class="matrix-container">
+            <table class="table matrix-table mb-0">
+                <thead>
+                    <tr>
+                        <th class="court-header">Sân</th>
+                        @foreach (var hour in Model.OperatingHours)
+                        {
+                            bool isNowCol = Model.IsToday && hour == Model.CurrentHourNow;
+                            <th class="@(isNowCol ? "bg-success-subtle text-brand" : "")">
+                                <div>@($"{hour:D2}:00")</div>
+                                <div class="text-muted fw-normal" style="font-size:0.7rem;">@($"{hour + 1:D2}:00")</div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var court in Model.Courts)
+                    {
+                        <tr>
+                            <td class="court-name">@court</td>
+                            @foreach (var hour in Model.OperatingHours)
+                            {
+                                var cell = Model.GetCell(court, hour);
+                                <td>
+                                    @if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Empty)
+                                    {
+                                        <button type="button"
+                                                class="slot-cell slot-empty"
+                                                onclick="openEmptySlotModal('@Html.Raw(court.Replace("'", "\\'"))', @hour)"
+                                                title="Bấm để đặt nhanh tại quầy hoặc xả Pass giờ chót">
+                                            <i class="bi bi-plus-circle-fill fs-6"></i>
+                                            <span class="fw-bold" style="font-size:0.72rem;">Trống</span>
+                                        </button>
+                                    }
+                                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Booked)
+                                    {
+                                        <div class="slot-cell slot-booked"
+                                             onclick="openBookedSlotModal(@(cell.BookingId ?? 0), '@Html.Raw(court.Replace("'", "\\'"))', '@cell.TimeRangeFormatted', '@Html.Raw((cell.CustomerName ?? "").Replace("'", "\\'"))', '@(cell.CustomerPhone ?? "")', @cell.DisplayPrice, @(cell.CanTransferToPassSlot ? "true" : "false"))">
+                                            <div class="fw-bold text-truncate" title="@cell.CustomerName">@cell.CustomerName</div>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-semibold">@($"{Math.Round(cell.DisplayPrice / 1000)}k")</span>
+                                                <span class="badge bg-warning text-dark" style="font-size:0.65rem;">Đã đặt</span>
+                                            </div>
+                                        </div>
+                                    }
+                                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.Listed)
+                                    {
+                                        <a asp-action="Market" asp-route-venueId="@Model.SelectedVenueId" class="slot-cell slot-listed text-decoration-none">
+                                            <div class="fw-bold text-truncate">@cell.CustomerName</div>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="fw-bold">@($"{Math.Round(cell.DisplayPrice / 1000)}k")</span>
+                                                <span class="badge text-white" style="background:#ea580c;font-size:0.65rem;">Đang Pass</span>
+                                            </div>
+                                        </a>
+                                    }
+                                    else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.EscrowPaid)
+                                    {
+                                        <a asp-action="CheckIn" asp-route-qrToken="@cell.CheckInQrToken" class="slot-cell slot-escrow text-decoration-none">
+                                            <div class="fw-bold text-truncate">@cell.CustomerName</div>
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <span class="badge bg-primary text-white" style="font-size:0.65rem;">Chờ QR</span>
+                                                <i class="bi bi-qr-code"></i>
+                                            </div>
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <div class="slot-cell slot-checkedin">
+                                            <div class="fw-bold text-truncate">@cell.CustomerName</div>
+                                            <div class="small fw-semibold"><i class="bi bi-check2-all me-1"></i>Đã vào</div>
+                                        </div>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ================================================================
+         BOTTOM SHEET 1: Ô SÂN TRỐNG — ĐẶT QUẦY (1h/1.5h/2h) & XẢ SÂN GIỜ CHÓT
+         ================================================================ -->
+    <div class="modal fade ps-bottom-sheet" id="emptySlotActionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="ps-sheet-handle"></div>
+                <div class="modal-header bg-brand-gradient text-white border-0 py-3">
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0" id="emptyModalTitle">Thao tác ô sân trống</h5>
+                        <div class="small text-white-50" id="emptyModalSubtitle"></div>
+                    </div>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+
+                <div class="modal-body p-3">
+                    <!-- 2-Tab Pill Switcher -->
+                    <ul class="nav nav-pills nav-fill bg-light p-1 rounded-pill mb-3" role="tablist">
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link active rounded-pill fw-bold small py-2" id="tabCounterBtn" data-bs-toggle="pill" data-bs-target="#paneCounter" type="button" role="tab">
+                                <i class="bi bi-lightning-fill me-1"></i>Đặt tại quầy
+                            </button>
+                        </li>
+                        <li class="nav-item" role="presentation">
+                            <button class="nav-link rounded-pill fw-bold small py-2" id="tabFlashPassBtn" data-bs-toggle="pill" data-bs-target="#paneFlashPass" type="button" role="tab">
+                                <i class="bi bi-fire me-1"></i>Xả sân giờ chót
+                            </button>
+                        </li>
+                    </ul>
+
+                    <div class="tab-content">
+                        <!-- TAB A: ĐẶT SÂN TẠI QUẦY SIÊU TỐC (CHIP 1h / 1.5h / 2h) -->
+                        <div class="tab-pane fade show active" id="paneCounter" role="tabpanel">
+                            <form asp-action="QuickCounterBooking" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="VenueId" value="@Model.SelectedVenueId" />
+                                <input type="hidden" name="BookingDate" value="@currentSelectedDateStr" />
+                                <input type="hidden" name="CourtNumber" id="counterCourtInput" />
+                                <input type="hidden" name="StartHour" id="counterStartHourInput" />
+
+                                <div class="mb-3">
+                                    <label class="form-label small fw-bold text-muted mb-1">Tên khách hàng</label>
+                                    <input type="text" name="CustomerName" id="counterCustomerName" class="form-control rounded-3 fw-semibold" value="Khách vãng lai" required />
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="form-label small fw-bold text-muted mb-0">Chọn nhanh thời lượng</label>
+                                        <span class="small fw-semibold text-brand" id="quickEndTimeLabel"></span>
+                                    </div>
+                                    <div class="ps-duration-chips" role="group">
+                                        <div>
+                                            <input type="radio" class="btn-check" name="DurationHours" id="dur1" value="1" checked onchange="refreshQuickPrice(1)" />
+                                            <label class="btn btn-outline-success w-100" for="dur1">1h</label>
+                                        </div>
+                                        <div>
+                                            <input type="radio" class="btn-check" name="DurationHours" id="dur15" value="1.5" onchange="refreshQuickPrice(1.5)" />
+                                            <label class="btn btn-outline-success w-100" for="dur15">1.5h</label>
+                                        </div>
+                                        <div>
+                                            <input type="radio" class="btn-check" name="DurationHours" id="dur2" value="2" onchange="refreshQuickPrice(2)" />
+                                            <label class="btn btn-outline-success w-100" for="dur2">2h</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="bg-light rounded-4 p-3 border mb-3 d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <div class="small text-muted">Tổng tiền tự tính</div>
+                                        <div class="small text-brand fw-semibold" id="quickPriceRuleText">Đang tra bảng giá...</div>
+                                    </div>
+                                    <div class="fs-4 fw-bold text-danger" id="quickPriceTotalText">--</div>
+                                </div>
+
+                                <div class="d-grid gap-2">
+                                    <button type="submit" class="btn btn-cta-yellow w-100 py-2 fs-6">
+                                        <i class="bi bi-check-circle-fill me-1"></i>XÁC NHẬN ĐẶT QUẦY
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning text-dark fw-bold btn-sm py-2 rounded-3"
+                                            onclick="switchToFlashPassTab()">
+                                        <i class="bi bi-fire me-1 text-danger"></i>Xả sân giờ chót lên PassSlot
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <!-- TAB B: XẢ SÂN TRỐNG GIỜ CHÓT LÊN SÀN PASSSLOT -->
+                        <div class="tab-pane fade" id="paneFlashPass" role="tabpanel">
+                            <form asp-action="FlashPassEmptySlot" method="post">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="VenueId" value="@Model.SelectedVenueId" />
+                                <input type="hidden" name="BookingDate" value="@currentSelectedDateStr" />
+                                <input type="hidden" name="CourtNumber" id="flashCourtInput" />
+                                <input type="hidden" name="StartHour" id="flashStartHourInput" />
+                                <input type="hidden" name="DurationHours" value="1" />
+
+                                <div id="flashBoundaryAlert" class="alert alert-warning rounded-3 small py-2 mb-3 d-none"></div>
+
+                                <div class="bg-light rounded-3 p-2 px-3 border mb-3 d-flex justify-content-between align-items-center small">
+                                    <span class="text-muted">Giá gốc theo bảng giá sân</span>
+                                    <strong class="text-dark" id="flashOriginalPriceText">--</strong>
+                                </div>
+
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-muted mb-1">Giá xả ưu đãi (đ)</label>
+                                        <input type="number" name="DiscountedPrice" id="flashDiscountedPrice" step="5000" min="10000" class="form-control rounded-3 fw-bold text-danger" required />
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="form-label small fw-bold text-muted mb-1">Giá sàn tối thiểu (đ)</label>
+                                        <input type="number" name="FloorPrice" id="flashFloorPrice" step="5000" min="10000" class="form-control rounded-3 fw-semibold" required />
+                                    </div>
+                                </div>
+
+                                <button type="submit" id="btnSubmitFlashPass" class="btn w-100 py-2 fw-bold text-white rounded-3" style="background:#ea580c;">
+                                    <i class="bi bi-lightning-charge-fill me-1"></i>XẢ SÂN GIỜ CHÓT LÊN PASSSLOT
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================================================================
+         BOTTOM SHEET 2: CHI TIẾT Ô ĐÃ ĐẶT (HỖ TRỢ CHUYỂN SANG SÀN PASS)
+         ================================================================ -->
+    <div class="modal fade ps-bottom-sheet" id="bookedSlotDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="ps-sheet-handle"></div>
+                <div class="modal-header border-0 pb-1">
+                    <h6 class="modal-title fw-bold" id="bookedModalTitle">Chi tiết đặt sân</h6>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+                </div>
+                <div class="modal-body pt-1">
+                    <div class="small text-muted mb-1" id="bookedModalTime"></div>
+                    <div class="fw-bold text-dark mb-1" id="bookedModalCustomer"></div>
+                    <div class="small text-secondary mb-2" id="bookedModalPhone"></div>
+                    <div class="fw-bold text-danger mb-3" id="bookedModalPrice"></div>
+
+                    <form asp-action="TransferToPassSlot" method="post" id="bookedTransferForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" name="bookingId" id="bookedTransferId" />
+                        <button type="submit" class="btn btn-brand w-100 btn-sm py-2">
+                            <i class="bi bi-arrow-repeat me-1"></i>Chuyển sang Sàn PassSlot
+                        </button>
+                    </form>
+                    <div id="bookedCutoffNote" class="small text-muted text-center d-none">
+                        <i class="bi bi-lock me-1"></i>Sát giờ G (&lt; 30 phút), không thể đăng Pass.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        const ownerVenueId = @Model.SelectedVenueId;
+        const ownerSelectedDate = '@currentSelectedDateStr';
+        const totalCourts = @totalCourtsCount;
+        let currentMobileHour = @defaultHour;
+        let emptyOnlyActive = false;
+        let modalCourt = "";
+        let modalHour = @defaultHour;
+
+        function selectMobileHour(hour) {
+            currentMobileHour = hour;
+
+            document.querySelectorAll("#mobileHourStrip .ps-hour-pill").forEach(btn => {
+                const h = Number(btn.dataset.hour);
+                btn.classList.toggle("active", h === hour);
+            });
+
+            document.querySelectorAll(".mobile-hour-panel").forEach(panel => {
+                const ph = Number(panel.dataset.hourPanel);
+                panel.classList.toggle("d-none", ph !== hour);
+            });
+
+            applyEmptyOnlyFilter();
+
+            const activeBtn = document.querySelector(`#mobileHourStrip .ps-hour-pill[data-hour="${hour}"]`);
+            const avail = activeBtn ? activeBtn.dataset.avail : "0";
+            const summaryEl = document.getElementById("mobileHourSummaryText");
+            if (summaryEl) {
+                summaryEl.textContent = `Khung ${String(hour).padStart(2, '0')}:00: Còn ${avail}/${totalCourts} sân trống`;
+            }
+        }
+
+        function toggleEmptyOnlyFilter() {
+            emptyOnlyActive = !emptyOnlyActive;
+            const btn = document.getElementById("btnFilterEmptyOnly");
+            if (btn) {
+                btn.className = emptyOnlyActive
+                    ? "btn btn-sm btn-brand rounded-pill px-2 py-1 fw-bold flex-shrink-0"
+                    : "btn btn-sm btn-outline-success rounded-pill px-2 py-1 fw-bold flex-shrink-0";
+            }
+            applyEmptyOnlyFilter();
+        }
+
+        function applyEmptyOnlyFilter() {
+            const activePanel = document.querySelector(`.mobile-hour-panel[data-hour-panel="${currentMobileHour}"]`);
+            if (!activePanel) return;
+
+            let visibleCount = 0;
+            activePanel.querySelectorAll(".ps-court-tile").forEach(tile => {
+                const isEmpty = tile.dataset.status === "empty";
+                const hide = emptyOnlyActive && !isEmpty;
+                tile.classList.toggle("d-none", hide);
+                if (!hide) visibleCount++;
+            });
+
+            const noEmptyEl = document.getElementById("mobileNoEmptyNotice");
+            if (noEmptyEl) {
+                noEmptyEl.classList.toggle("d-none", visibleCount > 0);
+            }
+        }
+
+        const togglePastEl = document.getElementById("togglePastHours");
+        if (togglePastEl) {
+            togglePastEl.addEventListener("change", function () {
+                const showPast = this.checked;
+                document.querySelectorAll('#mobileHourStrip .ps-hour-pill[data-is-past="true"]').forEach(btn => {
+                    btn.classList.toggle("d-none", !showPast);
+                });
+            });
+        }
+
+        // Scroll default active hour pill into view smoothly on mobile
+        window.addEventListener("DOMContentLoaded", () => {
+            const activePill = document.querySelector("#mobileHourStrip .ps-hour-pill.active");
+            if (activePill) {
+                activePill.scrollIntoView({ behavior: "instant", inline: "center", block: "nearest" });
+            }
+        });
+
+        async function openEmptySlotModal(courtNumber, hour) {
+            modalCourt = courtNumber;
+            modalHour = hour;
+
+            document.getElementById("emptyModalTitle").textContent = `${courtNumber} • ${String(hour).padStart(2, '0')}:00`;
+            document.getElementById("emptyModalSubtitle").textContent = `Ngày ${ownerSelectedDate} • Sân đang trống`;
+
+            document.getElementById("counterCourtInput").value = courtNumber;
+            document.getElementById("counterStartHourInput").value = hour;
+            document.getElementById("counterCustomerName").value = "Khách vãng lai";
+            document.getElementById("dur1").checked = true;
+
+            document.getElementById("flashCourtInput").value = courtNumber;
+            document.getElementById("flashStartHourInput").value = hour;
+
+            // Default back to Tab 1
+            const tab1 = new bootstrap.Tab(document.getElementById("tabCounterBtn"));
+            tab1.show();
+
+            const modal = new bootstrap.Modal(document.getElementById("emptySlotActionModal"));
+            modal.show();
+
+            await refreshQuickPrice(1);
+        }
+
+        function switchToFlashPassTab() {
+            const tab2 = new bootstrap.Tab(document.getElementById("tabFlashPassBtn"));
+            tab2.show();
+        }
+
+        async function refreshQuickPrice(durationHours) {
+            const totalEl = document.getElementById("quickPriceTotalText");
+            const ruleEl = document.getElementById("quickPriceRuleText");
+            const endTimeEl = document.getElementById("quickEndTimeLabel");
+            totalEl.textContent = "...";
+
+            try {
+                const res = await fetch(`/CourtOwner/QuickPrice?venueId=${ownerVenueId}&date=${ownerSelectedDate}&startHour=${modalHour}&durationHours=${durationHours}`);
+                if (!res.ok) return;
+                const data = await res.json();
+
+                totalEl.textContent = Number(data.totalPrice).toLocaleString("vi-VN") + "đ";
+                ruleEl.textContent = data.ruleDescription;
+                if (endTimeEl && data.endTimeFormatted) {
+                    endTimeEl.textContent = `${String(modalHour).padStart(2, '0')}:00 - ${data.endTimeFormatted}`;
+                }
+
+                // Always keep Flash-Pass fields synced with 1-hour original price
+                const orig1h = data.oneHourOriginalPrice || data.totalPrice;
+                document.getElementById("flashOriginalPriceText").textContent = Number(orig1h).toLocaleString("vi-VN") + "đ";
+                if (durationHours === 1) {
+                    document.getElementById("flashDiscountedPrice").value = data.suggestedPassPrice;
+                    document.getElementById("flashFloorPrice").value = data.suggestedFloorPrice;
+                }
+
+                const alertBox = document.getElementById("flashBoundaryAlert");
+                const submitFlashBtn = document.getElementById("btnSubmitFlashPass");
+
+                if (!data.canFlashPass) {
+                    alertBox.textContent = data.boundaryMessage;
+                    alertBox.classList.remove("d-none");
+                    submitFlashBtn.disabled = true;
+                    submitFlashBtn.style.opacity = "0.55";
+                } else {
+                    alertBox.classList.add("d-none");
+                    submitFlashBtn.disabled = false;
+                    submitFlashBtn.style.opacity = "1";
+                }
+            } catch (e) {
+                ruleEl.textContent = "Không thể tra bảng giá tự động.";
+            }
+        }
+
+        function openBookedSlotModal(bookingId, courtNumber, timeRange, customerName, phone, price, canTransfer) {
+            document.getElementById("bookedModalTitle").textContent = `${courtNumber} • Đã đặt`;
+            document.getElementById("bookedModalTime").textContent = `Khung giờ: ${timeRange} (${ownerSelectedDate})`;
+            document.getElementById("bookedModalCustomer").textContent = `Khách: ${customerName}`;
+            document.getElementById("bookedModalPhone").textContent = phone ? `SĐT: ${phone}` : "";
+            document.getElementById("bookedModalPrice").textContent = `Tổng tiền: ${Number(price).toLocaleString("vi-VN")}đ`;
+            document.getElementById("bookedTransferId").value = bookingId;
+
+            const form = document.getElementById("bookedTransferForm");
+            const note = document.getElementById("bookedCutoffNote");
+            if (canTransfer && bookingId > 0) {
+                form.classList.remove("d-none");
+                note.classList.add("d-none");
+            } else {
+                form.classList.add("d-none");
+                note.classList.remove("d-none");
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById("bookedSlotDetailModal"));
+            modal.show();
+        }
+    </script>
+}

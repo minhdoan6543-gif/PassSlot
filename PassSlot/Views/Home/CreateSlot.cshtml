@@ -1,0 +1,83 @@
+﻿@model PassSlot.Models.SlotListing
+@{
+    ViewData["Title"] = "Đăng Pass Suất Giờ Chót";
+}
+
+<div class="container py-4" style="max-width: 720px;">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h4 fw-bold mb-0">Đăng Nhượng Suất Sân Mới</h2>
+        <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Quay lại trang chủ</a>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+            <form asp-action="CreateSlot" method="post">
+                <input type="hidden" name="bookingId" value="@ViewBag.BookingId" />
+                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Chọn sân cầu lông (Thái Nguyên)</label>
+                        <select asp-for="VenueId" asp-items="ViewBag.Venues" class="form-select"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Người đăng pass</label>
+                        <input asp-for="SellerUserId" class="form-control" required />
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Số sân / Loại suất</label>
+                        <input asp-for="CourtNumber" class="form-control" placeholder="VD: Sân số 3 hoặc Đánh ghép" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giờ bắt đầu (Giờ G)</label>
+                        <input asp-for="SlotStartTime" type="datetime-local" class="form-control"
+                               value="@Model.SlotStartTime.ToString("yyyy-MM-ddTHH:mm")" required />
+                        <span asp-validation-for="SlotStartTime" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-2">
+                        <label class="form-label fw-semibold">Số giờ</label>
+                        <select name="durationHours" class="form-select">
+                            <option value="1">1 giờ</option>
+                            <option value="2" selected>2 giờ</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá gốc tại sân (VNĐ)</label>
+                        <input asp-for="OriginalPrice" type="number" step="5000" class="form-control" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá rao pass (VNĐ)</label>
+                        <input asp-for="CurrentAskedPrice" type="number" step="5000" class="form-control" required />
+                    </div>
+
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Giá sàn Dynamic (VNĐ)</label>
+                        <input asp-for="FloorPrice" type="number" step="5000" class="form-control" required />
+                        <span asp-validation-for="FloorPrice" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <div class="form-check">
+                            <input asp-for="IsDynamicPricingEnabled" class="form-check-input" type="checkbox" />
+                            <label class="form-check-label" asp-for="IsDynamicPricingEnabled">
+                                Bật tự động giảm giá bậc thang khi còn dưới 2 tiếng
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-grid">
+                    <button type="submit" class="btn btn-success fw-bold py-2">
+                        Lưu Suất Pass Vào SQL Server
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

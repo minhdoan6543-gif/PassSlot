@@ -1,0 +1,532 @@
+﻿@model PassSlot.Models.ViewModels.PlayerHomeViewModel
+@{
+    ViewData["Title"] = "Trang chủ - Đặt sân & Săn Pass";
+    ViewData["UseMobileHeroHeader"] = true;
+    bool isOwnerOrAdmin = User.IsInRole("Admin") || User.IsInRole("CourtOwner");
+
+    var sports = new[]
+    {
+        new { Id = 1, Name = "Cầu lông", Icon = "bi-trophy-fill" },
+        new { Id = 2, Name = "Pickleball", Icon = "bi-record-circle-fill" },
+        new { Id = 3, Name = "Bóng đá", Icon = "bi-dribbble" },
+        new { Id = 4, Name = "Gym", Icon = "bi-heart-pulse-fill" },
+        new { Id = 5, Name = "Spa", Icon = "bi-flower1" }
+    };
+}
+
+<!-- 1. EMERALD GREEN HERO HEADER -->
+<section class="ps-player-hero">
+    <div class="d-flex align-items-center justify-content-between gap-2">
+        <div class="d-flex align-items-center gap-3 min-w-0">
+            <div class="ps-avatar-initial" aria-hidden="true">@Model.AvatarInitial</div>
+            <div class="min-w-0">
+                <div class="small text-white-50 fw-semibold">
+                    <i class="bi bi-calendar3 me-1"></i>@Model.CurrentDateFormatted
+                </div>
+                <h1 class="h5 fw-bold mb-0 text-white text-truncate">
+                    Xin chào, @Model.DisplayName!
+                </h1>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            @if (!Model.IsAuthenticated)
+            {
+                <a asp-controller="Account" asp-action="Login"
+                   class="btn btn-sm btn-cta-yellow rounded-pill px-3 py-1">
+                    Đăng nhập
+                </a>
+            }
+            else if (isOwnerOrAdmin)
+            {
+                <a asp-controller="CourtOwner" asp-action="Index"
+                   class="btn btn-sm btn-light text-brand fw-bold rounded-pill px-3 py-1">
+                    <i class="bi bi-grid-3x3-gap-fill me-1"></i>Chủ sân
+                </a>
+            }
+            else
+            {
+                <span class="badge bg-white bg-opacity-25 text-white rounded-pill px-2 py-1 small">
+                    <i class="bi bi-geo-alt-fill me-1"></i>Thái Nguyên
+                </span>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- 2. FLOATING WHITE SEARCH BAR + INLINE QR ICON -->
+<div class="container-lg px-0 px-md-2">
+    <form method="get" asp-action="Index" class="ps-floating-search mb-3">
+        <i class="bi bi-search text-muted fs-6"></i>
+        <input type="text"
+               name="q"
+               value="@Model.SearchQuery"
+               placeholder="Tìm tên sân, địa chỉ tại Thái Nguyên..."
+               aria-label="Tìm sân thể thao" />
+        @if (Model.SelectedCategory.HasValue)
+        {
+            <input type="hidden" name="category" value="@Model.SelectedCategory.Value" />
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.SelectedQuickFilter))
+        {
+            <input type="hidden" name="filter" value="@Model.SelectedQuickFilter" />
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+        {
+            <a asp-action="Index" class="btn btn-sm btn-link text-muted p-1" title="Xóa tìm kiếm">
+                <i class="bi bi-x-lg"></i>
+            </a>
+        }
+        @if (isOwnerOrAdmin)
+        {
+            <a asp-controller="CourtOwner" asp-action="CheckIn"
+               class="ps-qr-inline-btn"
+               title="Quét mã QR Check-in tại quầy">
+                <i class="bi bi-qr-code-scan"></i>
+            </a>
+        }
+        else if (Model.UpcomingMatch != null)
+        {
+            <button type="button"
+                    class="ps-qr-inline-btn"
+                    title="Mở mã QR Check-in trận sắp tới"
+                    onclick="openCheckInQrModal('@Model.UpcomingMatch.QrCodeValue', '@Html.Raw(Model.UpcomingMatch.VenueName.Replace("'", "\\'"))', '@Model.UpcomingMatch.CourtNumber', '@Model.UpcomingMatch.MatchDate.ToString("dd/MM/yyyy") • @Model.UpcomingMatch.TimeRangeFormatted')">
+                <i class="bi bi-qr-code-scan"></i>
+            </button>
+        }
+        else
+        {
+            <a asp-controller="Booking" asp-action="Index"
+               class="ps-qr-inline-btn"
+               title="Xem mã Check-in trong Lịch của tôi">
+                <i class="bi bi-qr-code-scan"></i>
+            </a>
+        }
+    </form>
+
+    <!-- 3. PINNED "TRẬN SẮP TỚI" CARD (ONLY WHEN PLAYER HAS UPCOMING BOOKING / PASS) -->
+    @if (Model.UpcomingMatch != null)
+    {
+        var up = Model.UpcomingMatch;
+        <div class="ps-upcoming-card mb-3">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div class="min-w-0">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <span class="badge bg-success-subtle text-success rounded-pill fw-bold">
+                            <i class="bi bi-lightning-fill me-1"></i>Trận sắp tới
+                        </span>
+                        <span class="small text-muted fw-semibold">@up.StatusBadgeText</span>
+                    </div>
+                    <div class="fw-bold text-dark text-truncate">@up.VenueName</div>
+                    <div class="small text-secondary">
+                        <i class="bi bi-clock me-1 text-brand"></i>@up.MatchDate.ToString("dd/MM") • <strong>@up.TimeRangeFormatted</strong> • @up.CourtNumber
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <button type="button"
+                        class="btn btn-brand btn-sm flex-grow-1 py-2"
+                        onclick="openCheckInQrModal('@up.QrCodeValue', '@Html.Raw(up.VenueName.Replace("'", "\\'"))', '@up.CourtNumber', '@up.MatchDate.ToString("dd/MM/yyyy") • @up.TimeRangeFormatted')">
+                    <i class="bi bi-qr-code me-1"></i>Mở mã QR Check-in
+                </button>
+
+                @if (!up.IsPassSlot && up.BookingId.HasValue)
+                {
+                    if (up.CanPassNow)
+                    {
+                        <a asp-controller="Home"
+                           asp-action="CreateSlot"
+                           asp-route-bookingId="@up.BookingId.Value"
+                           class="btn btn-outline-warning text-dark fw-bold btn-sm flex-grow-1 py-2 rounded-3">
+                            <i class="bi bi-arrow-repeat me-1"></i>Bận đột xuất? Pass ngay
+                        </a>
+                    }
+                    else
+                    {
+                        <button type="button"
+                                class="btn btn-light border text-muted btn-sm flex-grow-1 py-2 rounded-3"
+                                disabled
+                                title="Chỉ được đăng Pass trước giờ chơi tối thiểu 30 phút">
+                            Sát giờ G (&lt; 30p)
+                        </button>
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    <!-- 4. SPORT CATEGORY ICON ROW (5 ICONS) -->
+    <div class="ps-sport-row mb-3">
+        @foreach (var sp in sports)
+        {
+            bool isActive = Model.SelectedCategory == sp.Id;
+            int? nextCategory = isActive ? null : sp.Id;
+            <a href="@Url.Action("Index", "Home", new { q = Model.SearchQuery, category = nextCategory, filter = Model.SelectedQuickFilter })#venue-list"
+               class="ps-sport-item @(isActive ? "active" : "")">
+                <span class="ps-sport-icon-circle">
+                    <i class="bi @sp.Icon"></i>
+                </span>
+                <span>@sp.Name</span>
+            </a>
+        }
+    </div>
+
+    <!-- 5. 3 VIETNAMESE QUICK-FILTER CHIPS -->
+    <div class="ps-chip-scroll mb-3">
+        <a href="@Url.Action("Index", "Home", new { q = Model.SearchQuery, category = Model.SelectedCategory, filter = Model.SelectedQuickFilter == "pass" ? null : "pass" })#venue-list"
+           class="ps-filter-chip chip-pass @(Model.SelectedQuickFilter == "pass" ? "active" : "")">
+            <i class="bi bi-fire"></i>
+            <span>Có suất Pass rẻ</span>
+        </a>
+        <a href="@Url.Action("Index", "Home", new { q = Model.SearchQuery, category = Model.SelectedCategory, filter = Model.SelectedQuickFilter == "available" ? null : "available" })#venue-list"
+           class="ps-filter-chip @(Model.SelectedQuickFilter == "available" ? "active" : "")">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>Trống giờ này</span>
+        </a>
+        <a href="@Url.Action("Index", "Home", new { q = Model.SearchQuery, category = Model.SelectedCategory, filter = Model.SelectedQuickFilter == "social" ? null : "social" })#venue-list"
+           class="ps-filter-chip @(Model.SelectedQuickFilter == "social" ? "active" : "")">
+            <i class="bi bi-people-fill"></i>
+            <span>Đánh ghép</span>
+        </a>
+        @if (Model.SelectedCategory.HasValue || !string.IsNullOrWhiteSpace(Model.SelectedQuickFilter) || !string.IsNullOrWhiteSpace(Model.SearchQuery))
+        {
+            <a asp-action="Index" class="ps-filter-chip text-danger border-danger-subtle">
+                <i class="bi bi-x-circle"></i>
+                <span>Xóa lọc</span>
+            </a>
+        }
+    </div>
+
+    <!-- 6. VENUE CARDS LIST -->
+    <div id="venue-list" class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h6 fw-bold mb-0 text-dark">
+            Cụm sân gần bạn <span class="text-muted fw-normal">(@Model.VenueCards.Count)</span>
+        </h2>
+        <span class="small text-muted">
+            Khung giờ: <strong>@Model.CurrentSlotLabel</strong>
+        </span>
+    </div>
+
+    @if (!Model.VenueCards.Any())
+    {
+        <div class="card-modern p-4 text-center mb-4">
+            <i class="bi bi-search fs-1 text-muted mb-2 d-block"></i>
+            <div class="fw-bold mb-1">Không tìm thấy sân phù hợp</div>
+            <p class="small text-muted mb-3">Thử bỏ bớt bộ lọc môn thể thao hoặc chip lọc nhanh để xem toàn bộ cụm sân.</p>
+            <a asp-action="Index" class="btn btn-brand btn-sm px-4">Xem tất cả sân</a>
+        </div>
+    }
+    else
+    {
+        <div class="row g-3 mb-4">
+            @foreach (var v in Model.VenueCards)
+            {
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="ps-venue-card p-3">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <span class="ps-live-badge @(v.AvailableCourtsNow == 0 ? "full" : "")">
+                                @if (v.AvailableCourtsNow > 0)
+                                {
+                                    <span class="ps-live-dot"></span>
+                                    <span>Trống @v.AvailableCourtsNow sân (@v.CurrentSlotLabel)</span>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-clock"></i>
+                                    <span>Kín sân (@v.CurrentSlotLabel)</span>
+                                }
+                            </span>
+                            <span class="badge bg-light text-secondary border rounded-pill small">
+                                @v.TotalUnits sân
+                            </span>
+                        </div>
+
+                        <h3 class="h6 fw-bold text-dark mb-1">@v.VenueName</h3>
+                        <p class="small text-secondary mb-2">
+                            <i class="bi bi-geo-alt-fill text-danger me-1"></i>@v.Address
+                        </p>
+
+                        <div class="d-flex align-items-center justify-content-between small mb-2">
+                            <span class="text-muted">Giá tham khảo</span>
+                            <span class="fw-bold text-brand">@v.ReferencePriceText</span>
+                        </div>
+
+                        @if (v.HasActivePassSlots && v.LowestPassPrice.HasValue)
+                        {
+                            <a href="#pass-market" class="ps-pass-banner text-decoration-none mb-2">
+                                <span>
+                                    <i class="bi bi-lightning-charge-fill me-1"></i>
+                                    Có @v.ActivePassCount suất Pass giờ chót chỉ từ @v.LowestPassPrice.Value.ToString("N0")đ
+                                </span>
+                                <i class="bi bi-chevron-right"></i>
+                            </a>
+                        }
+
+                        <div class="mt-auto pt-2 d-flex align-items-center gap-2">
+                            <a asp-controller="Booking"
+                               asp-action="Create"
+                               asp-route-venueId="@v.VenueId"
+                               class="btn btn-cta-yellow w-100 py-2">
+                                <i class="bi bi-calendar-plus-fill me-1"></i>ĐẶT LỊCH
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+
+    <!-- 7. PUBLIC PASS MARKET SECTION (SĂN PASS GIỜ CHÓT) -->
+    <section id="pass-market" class="pt-2 mb-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h2 class="h6 fw-bold mb-0 text-dark">
+                    <i class="bi bi-lightning-charge-fill text-warning me-1"></i>
+                    Săn Pass Giờ Chót <span class="text-muted fw-normal">(@Model.ActivePassSlots.Count suất)</span>
+                </h2>
+            </div>
+            <a asp-action="CreateSlot" class="btn btn-brand btn-sm px-3">
+                <i class="bi bi-plus-lg me-1"></i>Đăng Pass
+            </a>
+        </div>
+
+        @if (!Model.ActivePassSlots.Any())
+        {
+            <div class="ps-app-card text-center text-muted small py-4">
+                <i class="bi bi-tag fs-3 d-block mb-1 text-secondary"></i>
+                Hiện chưa có suất Pass giờ chót nào đang mở bán.
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var s in Model.ActivePassSlots)
+                {
+                    int discountPct = s.OriginalPrice > 0
+                        ? (int)Math.Round((1m - (s.LiveCalculatedPrice / s.OriginalPrice)) * 100m)
+                        : 0;
+                    <div class="col-12 col-md-6 col-lg-4" id="slot-row-@s.ListingId">
+                        <div class="ps-app-card h-100 d-flex flex-column justify-content-between border-start border-4 @(s.Status == PassSlot.Models.SlotStatus.LISTED ? "border-warning" : "border-secondary")">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                                    <span class="ps-countdown-pill" data-countdown-iso="@s.SlotStartTime.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                        <i class="bi bi-stopwatch-fill"></i>
+                                        <span class="countdown-text">Đang tính...</span>
+                                    </span>
+                                    <div class="d-flex align-items-center gap-1">
+                                        @if (discountPct > 0)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger rounded-pill fw-bold">-@discountPct%</span>
+                                        }
+                                        <span id="status-badge-@s.ListingId"
+                                              class="badge rounded-pill @(s.Status == PassSlot.Models.SlotStatus.LISTED ? "bg-warning text-dark" : "bg-secondary text-white")">
+                                            @(s.Status == PassSlot.Models.SlotStatus.LISTED ? "Đang Pass" : "Đã giữ")
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="fw-bold text-dark mb-1">@s.VenueName</div>
+                                <div class="small text-secondary mb-2">
+                                    <i class="bi bi-trophy me-1 text-brand"></i>@s.CourtNumber •
+                                    <i class="bi bi-clock ms-1 me-1"></i>@s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm") (@s.SlotStartTime.ToString("dd/MM"))
+                                </div>
+
+                                <div class="d-flex align-items-baseline gap-2 mb-2">
+                                    <span class="small text-muted text-decoration-line-through">@s.OriginalPrice.ToString("N0")đ</span>
+                                    <i class="bi bi-arrow-right small text-muted"></i>
+                                    <span class="fs-5 fw-bold text-danger">@s.LiveCalculatedPrice.ToString("N0")đ</span>
+                                </div>
+                            </div>
+
+                            <div class="pt-2">
+                                @if (s.Status == PassSlot.Models.SlotStatus.LISTED)
+                                {
+                                    <button id="buy-btn-@s.ListingId"
+                                            type="button"
+                                            class="btn btn-cta-yellow w-100 py-2"
+                                            onclick="openEscrowSheet(@s.ListingId, '@Html.Raw(s.VenueName.Replace("'", "\\'"))', '@Html.Raw(s.CourtNumber.Replace("'", "\\'"))', '@s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm") (@s.SlotStartTime.ToString("dd/MM"))', @s.OriginalPrice, @s.LiveCalculatedPrice)">
+                                        <i class="bi bi-shield-check me-1"></i>Mua ngay (Escrow)
+                                    </button>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn btn-light border text-muted w-100 py-2" disabled>
+                                        Đã giữ chỗ (@(s.BuyerUserId ?? "Người chơi"))
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+<!-- CHECK-IN QR BOTTOM SHEET (LARGE, HIGH-CONTRAST) -->
+<div class="modal fade ps-bottom-sheet" id="upcomingQrModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="ps-sheet-handle"></div>
+            <div class="modal-header bg-brand-gradient text-white border-0">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-qr-code me-2"></i>Mã QR Check-in Sân
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body text-center p-4">
+                <div class="fw-bold fs-6 text-dark mb-1" id="qrModalVenue"></div>
+                <div class="small text-secondary mb-3" id="qrModalDetail"></div>
+
+                <div class="ps-qr-display-box mb-3">
+                    <div id="upcomingQrCanvas" style="min-width: 210px; min-height: 210px;" class="d-flex align-items-center justify-content-center"></div>
+                </div>
+
+                <div class="bg-light rounded-3 py-2 px-3 d-inline-block border">
+                    <div class="small text-muted">Mã Check-in</div>
+                    <div class="fs-4 fw-bold text-brand font-monospace" id="qrModalCodeText"></div>
+                </div>
+                <p class="small text-muted mt-3 mb-0">
+                    Đưa mã QR này cho Chủ sân quét tại quầy khi đến nhận sân.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ESCROW BUY CONFIRMATION BOTTOM SHEET -->
+<div class="modal fade ps-bottom-sheet" id="escrowConfirmSheet" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="ps-sheet-handle"></div>
+            <div class="modal-header bg-brand-gradient text-white border-0 py-3">
+                <div>
+                    <div class="small text-white-50 fw-semibold">Xác nhận giữ chỗ Ký quỹ Escrow</div>
+                    <h5 class="modal-title fw-bold mb-0" id="escrowSheetVenue">Suất Pass</h5>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div class="modal-body p-3 p-md-4">
+                <div class="bg-light rounded-4 p-3 border mb-3 small">
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Sân &amp; Khung giờ</span>
+                        <strong class="text-dark text-end" id="escrowSheetCourtTime"></strong>
+                    </div>
+                    <div class="d-flex justify-content-between py-1 border-bottom">
+                        <span class="text-muted">Giá gốc</span>
+                        <span class="text-muted text-decoration-line-through" id="escrowSheetOrigPrice"></span>
+                    </div>
+                    <div class="d-flex justify-content-between pt-2">
+                        <span class="text-muted fw-semibold">Giá chốt Escrow hiện tại</span>
+                        <strong class="text-danger fs-5" id="escrowSheetLivePrice"></strong>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Tên người nhận sân</label>
+                    <input type="text" id="escrowBuyerInput" class="form-control rounded-3 fw-semibold"
+                           value="@(Model.IsAuthenticated ? Model.DisplayName : "")"
+                           placeholder="Nhập họ tên của bạn" />
+                </div>
+
+                <button type="button" id="btnConfirmEscrowLock" class="btn btn-cta-yellow w-100 py-3 fs-6" onclick="confirmEscrowPurchase()">
+                    <i class="bi bi-shield-lock-fill me-1"></i>XÁC NHẬN GIỮ CHỖ NGAY
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script>
+        let pendingListingId = null;
+        let escrowModalInstance = null;
+
+        function openCheckInQrModal(code, venueName, courtNumber, timeText) {
+            document.getElementById("qrModalVenue").textContent = venueName + " • " + courtNumber;
+            document.getElementById("qrModalDetail").textContent = timeText;
+            document.getElementById("qrModalCodeText").textContent = code;
+
+            const container = document.getElementById("upcomingQrCanvas");
+            container.innerHTML = "";
+
+            if (typeof QRCode !== "undefined") {
+                new QRCode(container, {
+                    text: code,
+                    width: 210,
+                    height: 210,
+                    colorDark: "#0f172a",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } else {
+                container.innerHTML = `<div class="p-3 text-center"><i class="bi bi-qr-code display-1 text-dark"></i></div>`;
+            }
+
+            const modal = new bootstrap.Modal(document.getElementById("upcomingQrModal"));
+            modal.show();
+        }
+
+        function openEscrowSheet(listingId, venueName, courtNumber, timeText, origPrice, livePrice) {
+            pendingListingId = listingId;
+            document.getElementById("escrowSheetVenue").textContent = venueName;
+            document.getElementById("escrowSheetCourtTime").textContent = `${courtNumber} • ${timeText}`;
+            document.getElementById("escrowSheetOrigPrice").textContent = Number(origPrice).toLocaleString("vi-VN") + "đ";
+            document.getElementById("escrowSheetLivePrice").textContent = Number(livePrice).toLocaleString("vi-VN") + "đ";
+
+            const el = document.getElementById("escrowConfirmSheet");
+            escrowModalInstance = bootstrap.Modal.getOrCreateInstance(el);
+            escrowModalInstance.show();
+        }
+
+        async function confirmEscrowPurchase() {
+            if (!pendingListingId) return;
+
+            const buyerInput = document.getElementById("escrowBuyerInput");
+            const buyerName = (buyerInput.value || "").trim();
+            if (!buyerName) {
+                window.showPassSlotToast("Vui lòng nhập tên người nhận sân.", "warning");
+                buyerInput.focus();
+                return;
+            }
+
+            const confirmBtn = document.getElementById("btnConfirmEscrowLock");
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Đang khóa suất...`;
+
+            try {
+                const url = `/api/slots/${pendingListingId}/lock?buyerId=${encodeURIComponent(buyerName)}`;
+                const response = await fetch(url, { method: "POST" });
+                const data = await response.json();
+
+                if (response.ok) {
+                    const priceText = Number(data.lockedPrice).toLocaleString("vi-VN") + "đ";
+                    const expiresText = new Date(data.lockExpiresAt).toLocaleTimeString("vi-VN");
+
+                    window.showPassSlotToast(`Giữ chỗ thành công suất #${pendingListingId} (${priceText}, giữ đến ${expiresText})!`, "success");
+
+                    const badge = document.getElementById("status-badge-" + pendingListingId);
+                    const buyBtn = document.getElementById("buy-btn-" + pendingListingId);
+                    if (badge) {
+                        badge.textContent = "Đã giữ";
+                        badge.className = "badge rounded-pill bg-secondary text-white";
+                    }
+                    if (buyBtn) {
+                        buyBtn.disabled = true;
+                        buyBtn.textContent = `Đã giữ chỗ (${buyerName})`;
+                        buyBtn.className = "btn btn-light border text-muted w-100 py-2";
+                    }
+                    if (escrowModalInstance) escrowModalInstance.hide();
+                } else {
+                    window.showPassSlotToast(data.message || "Không thể giữ chỗ suất này.", "danger");
+                }
+            } catch (err) {
+                window.showPassSlotToast("Lỗi kết nối máy chủ. Vui lòng thử lại.", "danger");
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = `<i class="bi bi-shield-lock-fill me-1"></i>XÁC NHẬN GIỮ CHỖ NGAY`;
+            }
+        }
+    </script>
+}

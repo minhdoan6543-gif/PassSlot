@@ -1,0 +1,160 @@
+@model PassSlot.Models.ViewModels.AdminVenueManageViewModel
+
+@{
+    ViewData["Title"] = "Quản trị Sân & Gán Chủ Sân";
+}
+
+<div class="row align-items-center mb-3">
+    <div class="col-md-7">
+        <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
+            <span class="p-2 bg-danger bg-opacity-10 rounded text-danger">
+                <i class="bi bi-shield-lock-fill fs-5"></i>
+            </span>
+            <span>Bảng Điều Khiển Quản Trị Viên (Admin)</span>
+        </h4>
+        <p class="text-secondary small mb-0">
+            Toàn quyền xem/sửa/xóa mọi sân, gán quyền Chủ sân cho từng cơ sở và theo dõi dòng tiền toàn nền tảng.
+        </p>
+    </div>
+    <div class="col-md-5 text-md-end mt-2 mt-md-0">
+        <a asp-controller="CourtOwner" asp-action="CreateVenue" class="btn btn-danger btn-sm shadow-sm">
+            <i class="bi bi-plus-circle me-1"></i> + Tạo sân mới
+        </a>
+        <a asp-controller="CourtOwner" asp-action="Index" class="btn btn-outline-secondary btn-sm shadow-sm ms-1">
+            <i class="bi bi-grid-3x3-gap-fill me-1"></i> Xem Ma trận Lịch
+        </a>
+    </div>
+</div>
+
+<!-- THẺ THỐNG KÊ TOÀN HỆ THỐNG -->
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-lg-3">
+        <div class="card card-modern border shadow-sm p-3 bg-white">
+            <div class="text-muted small fw-semibold">Tổng cơ sở sân</div>
+            <div class="fs-4 fw-bold text-dark my-1">
+                @Model.Venues.Count <span class="fs-6 fw-normal text-muted">cụm sân</span>
+            </div>
+            <div class="text-secondary small">
+                Đã gán: @Model.Venues.Count(v => v.OwnerUserId.HasValue) / Chưa: @Model.Venues.Count(v => !v.OwnerUserId.HasValue)
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card card-modern border shadow-sm p-3 bg-white">
+            <div class="text-muted small fw-semibold">Tổng giao dịch hệ thống</div>
+            <div class="fs-4 fw-bold text-primary my-1">
+                @(Model.TotalSystemBookings + Model.TotalSystemResaleSlots) <span class="fs-6 fw-normal text-muted">lượt</span>
+            </div>
+            <div class="text-secondary small">
+                Quầy: @Model.TotalSystemBookings | Sàn Pass: @Model.TotalSystemResaleSlots
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card card-modern border shadow-sm p-3 bg-white">
+            <div class="text-muted small fw-semibold">Tổng giá trị giao dịch (GMV)</div>
+            <div class="fs-4 fw-bold text-success my-1">
+                @Model.TotalSystemRevenue.ToString("N0") <span class="fs-6 fw-normal text-muted">đ</span>
+            </div>
+            <div class="text-secondary small">
+                Toàn bộ dòng tiền lưu chuyển
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-lg-3">
+        <div class="card card-modern border shadow-sm p-3 bg-white border-start border-4 border-start-danger">
+            <div class="text-muted small fw-semibold">Hoa hồng sàn ước tính (5%)</div>
+            <div class="fs-4 fw-bold text-danger my-1">
+                @Model.TotalCommissionRevenue.ToString("N0") <span class="fs-6 fw-normal text-muted">đ</span>
+            </div>
+            <div class="text-secondary small">
+                Phí nền tảng từ sàn PassSlot
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BẢNG TOÀN BỘ SÂN VÀ GÁN CHỦ SÂN -->
+<div class="card card-modern border shadow-sm bg-white overflow-hidden">
+    <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+        <span class="fw-bold small text-dark d-flex align-items-center gap-2">
+            <i class="bi bi-buildings-fill text-danger"></i> Danh sách 10 cụm sân & Phân quyền Chủ sân
+        </span>
+        <span class="badge bg-secondary">@Model.Venues.Count sân</span>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light small">
+                <tr>
+                    <th style="width: 50px;">Mã</th>
+                    <th>Tên Sân & Địa chỉ</th>
+                    <th>Quy mô & Bảng giá</th>
+                    <th>Chủ sân hiện tại</th>
+                    <th style="min-width: 280px;">Gán / Đổi Chủ Sân</th>
+                    <th class="text-end">Quản lý</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var venue in Model.Venues)
+                {
+                    <tr>
+                        <td class="fw-bold text-muted">#@venue.VenueId</td>
+                        <td>
+                            <div class="fw-bold text-dark fs-6">@venue.VenueName</div>
+                            <div class="text-muted small"><i class="bi bi-geo-alt me-1 text-danger"></i>@venue.Address</div>
+                            <div class="text-muted small font-monospace"><i class="bi bi-telephone me-1"></i>@venue.ContactPhone</div>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary px-2 py-1">@venue.TotalUnits sân con</span>
+                            <div class="small text-muted mt-1">@venue.PricingRulesCount khung giờ giá</div>
+                        </td>
+                        <td>
+                            @if (venue.OwnerUserId.HasValue)
+                            {
+                                <div class="d-flex align-items-center gap-1">
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                                        <i class="bi bi-person-badge me-1"></i>@venue.OwnerName
+                                    </span>
+                                </div>
+                                <small class="text-muted font-monospace">(@venue.OwnerUsername)</small>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1">
+                                    <i class="bi bi-exclamation-circle me-1"></i>Chưa có chủ
+                                </span>
+                            }
+                        </td>
+                        <td>
+                            <form asp-action="AssignOwner" method="post" class="d-flex gap-1 align-items-center">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="venueId" value="@venue.VenueId" />
+                                <select name="ownerUserId" class="form-select form-select-sm">
+                                    <option value="">-- Hủy phân công --</option>
+                                    @foreach (var owner in Model.AvailableCourtOwners)
+                                    {
+                                        <option value="@owner.UserId" selected="@(owner.UserId == venue.OwnerUserId ? "selected" : null)">
+                                            @owner.FullName (@owner.Username) - @owner.Role
+                                        </option>
+                                    }
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-danger text-nowrap px-2" title="Lưu phân công">
+                                    <i class="bi bi-check-lg"></i> Gán
+                                </button>
+                            </form>
+                        </td>
+                        <td class="text-end">
+                            <a asp-controller="CourtOwner" asp-action="EditVenue" asp-route-id="@venue.VenueId" class="btn btn-sm btn-outline-primary" title="Sửa sân & bảng giá">
+                                <i class="bi bi-pencil-square"></i> Sửa
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

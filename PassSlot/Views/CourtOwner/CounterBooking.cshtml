@@ -1,0 +1,152 @@
+@model PassSlot.Models.ViewModels.CounterBookingViewModel
+@{
+    ViewData["Title"] = "Đặt sân tại quầy";
+}
+
+@if (Model.VenueId <= 0)
+{
+    <div class="card border-0 shadow-sm p-5 text-center my-4 bg-white rounded-4">
+        <div class="mb-3">
+            <span class="d-inline-flex p-3 bg-warning bg-opacity-10 text-warning rounded-circle">
+                <i class="bi bi-exclamation-triangle-fill fs-1"></i>
+            </span>
+        </div>
+        <h4 class="fw-bold">Chưa có sân khả dụng để đặt tại quầy</h4>
+        <p class="text-secondary mb-4">
+            Tài khoản của bạn chưa được gán quyền sở hữu sân nào để thực hiện đặt tại quầy.
+        </p>
+        <div>
+            <a asp-action="Venues" class="btn btn-primary px-4 py-2">
+                <i class="bi bi-gear me-1"></i> Quản lý danh sách sân
+            </a>
+        </div>
+    </div>
+}
+else
+{
+<div class="row justify-content-center">
+    <div class="col-lg-8 col-md-10">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h4 class="fw-bold mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-plus-circle-fill text-primary"></i>
+                <span>Đặt sân nhanh tại Quầy / Hotline</span>
+            </h4>
+            <a asp-action="Index" asp-route-venueId="@Model.VenueId" asp-route-date="@Model.BookingDate.ToString("yyyy-MM-dd")"
+               class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i> Quay lại Ma trận Lịch
+            </a>
+        </div>
+
+        <div class="card card-modern border shadow-sm bg-white p-4">
+            <div class="alert alert-info border-0 d-flex align-items-center gap-2 py-2 mb-3" role="alert">
+                <i class="bi bi-shield-lock-fill fs-5 text-primary"></i>
+                <div class="small">
+                    Đơn đặt sẽ được bảo vệ chống trùng lịch (Overlap Check) và chống Race Condition bằng <code>RowVersion</code> trong SQL Server.
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(Model.PriceSourceDescription))
+            {
+                <div class="alert alert-success bg-success bg-opacity-10 border border-success-subtle py-2 px-3 small d-flex align-items-center gap-2 mb-4 text-success">
+                    <i class="bi bi-tags-fill fs-5"></i>
+                    <div>
+                        <strong>Tự động áp giá theo Bảng giá:</strong> @Model.PriceSourceDescription
+                    </div>
+                </div>
+            }
+
+            <form asp-action="CounterBooking" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label asp-for="VenueId" class="form-label fw-semibold small">Cụm sân Thái Nguyên</label>
+                        <select asp-for="VenueId" class="form-select" asp-items="ViewBag.Venues"></select>
+                        <span asp-validation-for="VenueId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="CourtNumber" class="form-label fw-semibold small">Sân thi đấu</label>
+                        <select asp-for="CourtNumber" class="form-select">
+                            <option value="Sân số 1">Sân số 1</option>
+                            <option value="Sân số 2">Sân số 2</option>
+                            <option value="Sân số 3">Sân số 3</option>
+                            <option value="Sân số 4">Sân số 4</option>
+                            <option value="Sân số 5">Sân số 5</option>
+                            <option value="Sân số 6">Sân số 6</option>
+                            <option value="Sân số 7">Sân số 7</option>
+                            <option value="Sân số 8">Sân số 8</option>
+                        </select>
+                        <span asp-validation-for="CourtNumber" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="BookingDate" class="form-label fw-semibold small">Ngày chơi</label>
+                        <input asp-for="BookingDate" type="date" class="form-control" />
+                        <span asp-validation-for="BookingDate" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="StartTime" class="form-label fw-semibold small">Giờ bắt đầu</label>
+                        <input asp-for="StartTime" type="time" class="form-control" step="3600" />
+                        <span asp-validation-for="StartTime" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label asp-for="EndTime" class="form-label fw-semibold small">Giờ kết thúc</label>
+                        <input asp-for="EndTime" type="time" class="form-control" step="3600" />
+                        <span asp-validation-for="EndTime" class="text-danger small"></span>
+                    </div>
+
+                    <hr class="my-2" />
+
+                    <div class="col-md-6">
+                        <label asp-for="CustomerName" class="form-label fw-semibold small">
+                            <i class="bi bi-person text-primary me-1"></i>Tên khách hàng
+                        </label>
+                        <input asp-for="CustomerName" class="form-control" placeholder="Ví dụ: Nguyễn Văn An" autofocus />
+                        <span asp-validation-for="CustomerName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="CustomerPhone" class="form-label fw-semibold small">
+                            <i class="bi bi-telephone text-primary me-1"></i>Số điện thoại khách
+                        </label>
+                        <input asp-for="CustomerPhone" class="form-control" placeholder="Ví dụ: 0912345678" />
+                        <span asp-validation-for="CustomerPhone" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="TotalPrice" class="form-label fw-semibold small">
+                            <i class="bi bi-cash-coin text-success me-1"></i>Tổng tiền thu (VNĐ)
+                        </label>
+                        <div class="input-group">
+                            <input asp-for="TotalPrice" type="number" step="10000" class="form-control fw-bold text-success" />
+                            <span class="input-group-text">đ</span>
+                        </div>
+                        <span class="text-muted small">Hệ thống tự động tra cứu bảng giá, bạn vẫn có thể chỉnh sửa thủ công.</span>
+                        <span asp-validation-for="TotalPrice" class="text-danger small d-block"></span>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label asp-for="Note" class="form-label fw-semibold small">Ghi chú (Tùy chọn)</label>
+                        <input asp-for="Note" class="form-control" placeholder="Đặt cọc, thuê thêm vợt..." />
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end gap-2 mt-4 pt-2 border-top">
+                    <a asp-action="Index" asp-route-venueId="@Model.VenueId" class="btn btn-outline-secondary">Hủy bỏ</a>
+                    <button type="submit" class="btn btn-primary px-4 shadow-sm">
+                        <i class="bi bi-check-circle me-1"></i> Xác nhận Đặt sân
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+}
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

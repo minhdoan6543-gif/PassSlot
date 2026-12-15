@@ -1,0 +1,177 @@
+@model PassSlot.Models.ViewModels.PassSlotMarketViewModel
+@{
+    ViewData["Title"] = "Sàn PassSlot";
+}
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <h1 class="h5 fw-bold mb-0 text-dark d-flex align-items-center gap-2">
+        <i class="bi bi-lightning-charge-fill text-warning"></i>
+        <span>Sàn PassSlot</span>
+        <span class="badge bg-success-subtle text-success rounded-pill fs-6">@Model.TotalActiveCount</span>
+    </h1>
+
+    @if (Model.AvailableVenues.Count > 1)
+    {
+        <form method="get" asp-action="Market" id="marketFilterForm" class="ms-auto">
+            <select name="venueId" class="form-select form-select-sm rounded-pill fw-semibold" onchange="document.getElementById('marketFilterForm').submit()">
+                <option value="">Tất cả cơ sở (@Model.AvailableVenues.Count)</option>
+                @foreach (var venue in Model.AvailableVenues)
+                {
+                    <option value="@venue.VenueId" selected="@(venue.VenueId == Model.SelectedVenueId ? "selected" : null)">
+                        @venue.VenueName
+                    </option>
+                }
+            </select>
+        </form>
+    }
+</div>
+
+@if (!Model.ActiveListings.Any())
+{
+    <div class="ps-app-card text-center py-5">
+        <i class="bi bi-tag fs-1 text-muted d-block mb-2"></i>
+        <div class="fw-bold mb-1">Chưa có suất Pass nào</div>
+        <div class="small text-muted mb-3">Chạm vào ô sân trống hoặc đơn đã đặt tại trang Sân trống để đẩy lên sàn Pass.</div>
+        <a asp-action="Index" class="btn btn-brand btn-sm px-4">Mở lịch sân trống</a>
+    </div>
+}
+else
+{
+    <!-- MOBILE CARD LIST (< 768px) — ZERO TABLES -->
+    <div class="d-flex flex-column gap-3 d-md-none">
+        @foreach (var item in Model.ActiveListings)
+        {
+            string badgeClass = item.Status switch
+            {
+                PassSlot.Models.SlotStatus.LISTED => "bg-warning text-dark",
+                PassSlot.Models.SlotStatus.LOCKED => "bg-warning-subtle text-dark",
+                PassSlot.Models.SlotStatus.ESCROW_PAID => "bg-primary text-white",
+                PassSlot.Models.SlotStatus.CHECKED_IN => "bg-secondary text-white",
+                _ => "bg-light text-dark border"
+            };
+            string badgeLabel = item.Status switch
+            {
+                PassSlot.Models.SlotStatus.LISTED => "Đang Pass",
+                PassSlot.Models.SlotStatus.LOCKED => "Đang giữ chỗ",
+                PassSlot.Models.SlotStatus.ESCROW_PAID => "Đã ký quỹ",
+                PassSlot.Models.SlotStatus.CHECKED_IN => "Đã vào sân",
+                _ => item.Status.ToString()
+            };
+
+            <div class="ps-app-card">
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <span class="ps-countdown-pill" data-countdown-iso="@item.SlotStartTime.ToString("yyyy-MM-ddTHH:mm:ss")">
+                        <i class="bi bi-stopwatch-fill"></i>
+                        <span class="countdown-text">Đang tính...</span>
+                    </span>
+                    <span class="badge rounded-pill px-2 py-1 @badgeClass">@badgeLabel</span>
+                </div>
+
+                <div class="fw-bold text-dark fs-6 mb-1">@item.VenueName</div>
+                <div class="small text-secondary mb-2">
+                    <i class="bi bi-trophy text-brand me-1"></i>@item.CourtNumber •
+                    @item.SlotStartTime.ToString("HH:mm") - @item.SlotEndTime.ToString("HH:mm") (@item.SlotStartTime.ToString("dd/MM"))
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border-top pt-2 mt-2">
+                    <div>
+                        <div class="d-flex align-items-baseline gap-2">
+                            <span class="small text-muted text-decoration-line-through">@item.OriginalPrice.ToString("N0")đ</span>
+                            <i class="bi bi-arrow-right small text-muted"></i>
+                            <span class="fs-5 fw-bold text-danger">@item.LiveCalculatedPrice.ToString("N0")đ</span>
+                        </div>
+                        @if (!string.IsNullOrEmpty(item.CheckInQrToken))
+                        {
+                            <div class="small font-monospace text-brand fw-semibold">@item.CheckInQrToken</div>
+                        }
+                    </div>
+
+                    @if (item.Status == PassSlot.Models.SlotStatus.ESCROW_PAID)
+                    {
+                        <a asp-action="CheckIn" asp-route-qrToken="@item.CheckInQrToken" class="btn btn-brand btn-sm px-3 py-2">
+                            <i class="bi bi-qr-code-scan me-1"></i>Check-in
+                        </a>
+                    }
+                    else if (!string.IsNullOrEmpty(item.CheckInQrToken))
+                    {
+                        <a asp-action="CheckIn" asp-route-qrToken="@item.CheckInQrToken" class="btn btn-light border btn-sm px-3 py-2 fw-semibold">
+                            Kiểm tra
+                        </a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- DESKTOP STREAMLINED TABLE (>= 768px) -->
+    <div class="card-modern overflow-hidden d-none d-md-block">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light small">
+                    <tr>
+                        <th>Cụm sân &amp; Vị trí</th>
+                        <th>Khung giờ</th>
+                        <th>Đếm ngược</th>
+                        <th>Giá gốc &rarr; Hiện tại</th>
+                        <th>Trạng thái</th>
+                        <th class="text-end">Mã QR / Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.ActiveListings)
+                    {
+                        <tr>
+                            <td>
+                                <div class="fw-bold text-dark">@item.VenueName</div>
+                                <span class="badge bg-light text-dark border">@item.CourtNumber</span>
+                            </td>
+                            <td>
+                                <div class="fw-semibold">@item.SlotStartTime.ToString("HH:mm") - @item.SlotEndTime.ToString("HH:mm")</div>
+                                <div class="small text-muted">@item.SlotStartTime.ToString("dd/MM/yyyy")</div>
+                            </td>
+                            <td>
+                                <span class="ps-countdown-pill" data-countdown-iso="@item.SlotStartTime.ToString("yyyy-MM-ddTHH:mm:ss")">
+                                    <i class="bi bi-stopwatch-fill"></i>
+                                    <span class="countdown-text">Đang tính...</span>
+                                </span>
+                            </td>
+                            <td>
+                                <span class="small text-muted text-decoration-line-through me-1">@item.OriginalPrice.ToString("N0")đ</span>
+                                <span class="fw-bold text-danger">@item.LiveCalculatedPrice.ToString("N0")đ</span>
+                                <div class="small text-muted">Sàn: @item.FloorPrice.ToString("N0")đ</div>
+                            </td>
+                            <td>
+                                @if (item.Status == PassSlot.Models.SlotStatus.LISTED)
+                                {
+                                    <span class="badge bg-warning text-dark rounded-pill">Đang Pass</span>
+                                }
+                                else if (item.Status == PassSlot.Models.SlotStatus.LOCKED)
+                                {
+                                    <span class="badge bg-warning-subtle text-dark rounded-pill">Đang giữ chỗ</span>
+                                }
+                                else if (item.Status == PassSlot.Models.SlotStatus.ESCROW_PAID)
+                                {
+                                    <span class="badge bg-primary rounded-pill">Đã ký quỹ</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary rounded-pill">@item.Status</span>
+                                }
+                            </td>
+                            <td class="text-end">
+                                @if (!string.IsNullOrEmpty(item.CheckInQrToken))
+                                {
+                                    <code class="fw-bold text-brand me-2">@item.CheckInQrToken</code>
+                                }
+                                <a asp-action="CheckIn" asp-route-qrToken="@item.CheckInQrToken"
+                                   class="btn btn-sm @(item.Status == PassSlot.Models.SlotStatus.ESCROW_PAID ? "btn-brand" : "btn-light border")">
+                                    @(item.Status == PassSlot.Models.SlotStatus.ESCROW_PAID ? "Check-in QR" : "Kiểm tra")
+                                </a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
