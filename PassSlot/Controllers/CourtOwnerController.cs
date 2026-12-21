@@ -230,7 +230,7 @@ namespace PassSlot.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                TempData["ErrorMessage"] = "Xung đột đồng thời: Ô sân này vừa được đặt bởi phiên khác.";
+                TempData["ErrorMessage"] = "Ô sân này vừa được người khác đặt trước. Vui lòng tải lại lịch.";
             }
 
             return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
@@ -248,14 +248,26 @@ namespace PassSlot.Controllers
                 return Forbid();
             }
 
-            int duration = Math.Clamp(req.DurationHours, 1, 2);
             int startHour = Math.Clamp(req.StartHour, 5, 21);
+
+            if (!ModelState.IsValid)
+            {
+                var firstError = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                    ?? "Giá pass nhập vào không hợp lệ (từ 1.000đ đến 10.000.000đ).";
+                TempData["ErrorMessage"] = firstError;
+                return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
+            }
+
+            int duration = Math.Clamp(req.DurationHours, 1, 2);
             var startTime = new TimeSpan(startHour, 0, 0);
             var endTime = new TimeSpan(Math.Min(23, startHour + duration), 0, 0);
             var slotStartFull = req.BookingDate.Date + startTime;
             var slotEndFull = req.BookingDate.Date + endTime;
 
-            // Bắt buộc kiểm tra điều kiện biên >= 30 phút trước giờ G
+            // Kiểm tra tối thiểu 30 phút trước giờ chơi
             var boundary = _pricingService.ValidateCutoffBoundary(slotStartFull, DateTime.Now);
             if (!boundary.IsValid)
             {
@@ -280,7 +292,7 @@ namespace PassSlot.Controllers
 
             if (bookingOverlap || listingOverlap)
             {
-                TempData["ErrorMessage"] = $"Ô sân {req.CourtNumber} khung {startHour:D2}:00 không còn trống để xả lên sàn Pass.";
+                TempData["ErrorMessage"] = $"Ô sân {req.CourtNumber} khung {startHour:D2}:00 không còn trống để đăng pass.";
                 return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
             }
 
@@ -292,13 +304,38 @@ namespace PassSlot.Controllers
                 endTime,
                 CourtSlotType.Casual);
 
-            decimal askedPrice = req.DiscountedPrice >= 10000m
-                ? req.DiscountedPrice
-                : Math.Max(10000m, Math.Round((originalPrice * 0.75m) / 1000m) * 1000m);
+            if (req.DiscountedPrice < 1000m || req.DiscountedPrice > 10000000m)
+            {
+                TempData["ErrorMessage"] = "Giá pass phải từ 1.000đ đến 10.000.000đ.";
+                return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
+            }
 
-            decimal floorPrice = req.FloorPrice.HasValue && req.FloorPrice.Value >= 10000m
-                ? Math.Min(req.FloorPrice.Value, askedPrice)
-                : Math.Max(10000m, Math.Min(askedPrice, Math.Round((askedPrice * 0.75m) / 1000m) * 1000m));
+            if (req.DiscountedPrice > originalPrice)
+            {
+                TempData["ErrorMessage"] = $"Giá pass ({req.DiscountedPrice:N0}đ) không được cao hơn giá gốc ({originalPrice:N0}đ).";
+                return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
+            }
+
+            decimal askedPrice = req.DiscountedPrice;
+            decimal floorPrice;
+            if (req.FloorPrice.HasValue)
+            {
+                if (req.FloorPrice.Value < 1000m || req.FloorPrice.Value > 10000000m)
+                {
+                    TempData["ErrorMessage"] = "Giá sàn phải từ 1.000đ đến 10.000.000đ.";
+                    return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
+                }
+                if (req.FloorPrice.Value > askedPrice)
+                {
+                    TempData["ErrorMessage"] = "Giá sàn không được cao hơn giá pass.";
+                    return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
+                }
+                floorPrice = req.FloorPrice.Value;
+            }
+            else
+            {
+                floorPrice = Math.Max(1000m, Math.Min(askedPrice, Math.Round((askedPrice * 0.75m) / 1000m) * 1000m));
+            }
 
             string qrToken = "PS-" + Guid.NewGuid().ToString("N")[..8].ToUpper();
 
@@ -322,11 +359,11 @@ namespace PassSlot.Controllers
             {
                 _db.SlotListings.Add(listing);
                 await _db.SaveChangesAsync();
-                TempData["SuccessMessage"] = $"Đã xả {listing.CourtNumber} ({startHour:D2}:00) lên sàn PassSlot với giá ưu đãi {askedPrice:N0}đ! Mã QR: {qrToken}.";
+                TempData["SuccessMessage"] = $"Đã đăng pass {listing.CourtNumber} ({startHour:D2}:00) với giá ưu đãi {askedPrice:N0}đ.";
             }
             catch (DbUpdateConcurrencyException)
             {
-                TempData["ErrorMessage"] = "Xung đột đồng thời: Ô sân này vừa được cập nhật bởi phiên khác.";
+                TempData["ErrorMessage"] = "Ô sân này vừa thay đổi trạng thái. Vui lòng tải lại lịch.";
             }
 
             return RedirectToAction(nameof(Index), new { venueId = req.VenueId, date = req.BookingDate.ToString("yyyy-MM-dd"), activeHour = startHour });
@@ -398,6 +435,11 @@ namespace PassSlot.Controllers
                 ModelState.AddModelError(nameof(model.EndTime), "Giờ kết thúc phải lớn hơn giờ bắt đầu.");
             }
 
+            if (model.TotalPrice < 1000m || model.TotalPrice > 10000000m)
+            {
+                ModelState.AddModelError(nameof(model.TotalPrice), "Tổng tiền phải từ 1.000đ đến 10.000.000đ.");
+            }
+
             bool isOverlapping = await _db.Bookings.AnyAsync(b =>
                 b.VenueId == model.VenueId &&
                 b.CourtNumber == model.CourtNumber &&
@@ -441,7 +483,7 @@ namespace PassSlot.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                ModelState.AddModelError("", "Xung đột dữ liệu: Ô giờ này vừa có người khác đặt xong.");
+                ModelState.AddModelError("", "Khung giờ này vừa có người khác đặt trước. Vui lòng chọn khung giờ khác.");
                 var venues = await GetAllowedVenuesAsync();
                 ViewBag.Venues = new SelectList(venues, "VenueId", "VenueName", model.VenueId);
                 return View(model);
@@ -452,7 +494,7 @@ namespace PassSlot.Controllers
         // TAB 3: SÀN PASSSLOT (US-03 / P2)
         // ==========================================
         [HttpGet]
-        public async Task<IActionResult> Market(int? venueId)
+        public async Task<IActionResult> Market(int? venueId, string? q)
         {
             if (venueId.HasValue && !await ValidateVenueOwnershipAsync(venueId.Value))
             {
@@ -472,8 +514,26 @@ namespace PassSlot.Controllers
                 .OrderBy(s => s.SlotStartTime)
                 .ToListAsync();
 
+            var venueById = venues.ToDictionary(v => v.VenueId);
             var venueMap = venues.ToDictionary(v => v.VenueId, v => v.VenueName);
             var now = DateTime.Now;
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                activeSlots = activeSlots.Where(s =>
+                {
+                    venueById.TryGetValue(s.VenueId, out var venueEntity);
+                    return VietnameseTextHelper.MatchesSearch(
+                        q,
+                        venueEntity?.VenueName,
+                        venueEntity?.Address,
+                        venueEntity != null ? VietnameseTextHelper.GetSportKeywords(venueEntity.CategoryId) : string.Empty,
+                        s.CourtNumber,
+                        s.SellerUserId,
+                        s.BuyerUserId,
+                        s.CheckInQrToken);
+                }).ToList();
+            }
 
             var items = activeSlots.Select(s => new MarketListingItemViewModel
             {
@@ -500,7 +560,8 @@ namespace PassSlot.Controllers
             {
                 ActiveListings = items,
                 AvailableVenues = venues,
-                SelectedVenueId = venueId
+                SelectedVenueId = venueId,
+                SearchQuery = q
             };
 
             return View(model);
@@ -564,12 +625,12 @@ namespace PassSlot.Controllers
                 booking.SlotListingId = listing.ListingId;
                 await _db.SaveChangesAsync();
 
-                TempData["SuccessMessage"] = $"Đã chuyển lịch đặt sang sàn PassSlot thành công! Mã QR: {qrToken}.";
+                TempData["SuccessMessage"] = $"Đã chuyển suất đặt lên sàn PassSlot thành công! Mã check-in: {qrToken}.";
                 return RedirectToAction(nameof(Market), new { venueId = booking.VenueId });
             }
             catch (DbUpdateConcurrencyException)
             {
-                TempData["ErrorMessage"] = "Lỗi đồng thời: Đơn đặt này đang được cập nhật bởi một phiên làm việc khác.";
+                TempData["ErrorMessage"] = "Đơn đặt này vừa thay đổi trạng thái. Vui lòng tải lại trang và thử lại.";
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -646,7 +707,7 @@ namespace PassSlot.Controllers
                 {
                     model.IsSuccess = false;
                     model.AlertType = "warning";
-                    model.Message = $"Vé #{booking.BookingId} đang ở trạng thái '{booking.BookingStatus}', không hợp lệ để check-in trực tiếp.";
+                    model.Message = $"Vé #BK-{booking.BookingId} không còn ở trạng thái đã xác nhận nên chưa thể check-in.";
                     return;
                 }
 
@@ -663,7 +724,7 @@ namespace PassSlot.Controllers
             {
                 model.IsSuccess = false;
                 model.AlertType = "danger";
-                model.Message = $"Mã QR '{cleanToken}' không tồn tại trên hệ thống PassSlot!";
+                model.Message = $"Mã QR '{cleanToken}' không tồn tại trên hệ thống.";
                 return;
             }
 
@@ -671,7 +732,7 @@ namespace PassSlot.Controllers
             {
                 model.IsSuccess = false;
                 model.AlertType = "danger";
-                model.Message = "Từ chối xử lý: Bạn không phải là chủ quản lý của sân này!";
+                model.Message = "Không thể xử lý: Vé này không thuộc cơ sở do bạn quản lý.";
                 return;
             }
 
@@ -690,7 +751,7 @@ namespace PassSlot.Controllers
             {
                 model.IsSuccess = false;
                 model.AlertType = "warning";
-                model.Message = $"Mã QR này ĐÃ ĐƯỢC CHECK-IN trước đó! Không thể tái sử dụng.";
+                model.Message = "Mã QR này đã được check-in trước đó và không thể sử dụng lại.";
                 model.CurrentStatus = slot.Status;
                 return;
             }
@@ -699,7 +760,7 @@ namespace PassSlot.Controllers
             {
                 model.IsSuccess = false;
                 model.AlertType = "danger";
-                model.Message = $"Suất này đang ở trạng thái '{slot.Status}', CHƯA THANH TOÁN KÝ QUỸ ESCROW!";
+                model.Message = "Suất chơi này chưa được thanh toán giữ chỗ nên chưa thể check-in.";
                 model.CurrentStatus = slot.Status;
                 return;
             }
@@ -715,13 +776,13 @@ namespace PassSlot.Controllers
                 model.AlertType = "success";
                 model.CurrentStatus = SlotStatus.CHECKED_IN;
                 model.CheckedInAt = DateTime.Now;
-                model.Message = $"✅ CHECK-IN THÀNH CÔNG! Đã xác nhận khách vào sân và giải ngân {model.DisbursedAmount:N0} VNĐ về tài khoản chủ sân.";
+                model.Message = $"Check-in thành công! Đã xác nhận khách vào sân và ghi nhận {model.DisbursedAmount:N0}đ vào doanh thu sân.";
             }
             catch (DbUpdateConcurrencyException)
             {
                 model.IsSuccess = false;
                 model.AlertType = "danger";
-                model.Message = "Xung đột dữ liệu: Mã QR này vừa được xử lý ở một quầy khác!";
+                model.Message = "Mã QR này vừa được xác nhận ở một quầy khác.";
             }
         }
 
@@ -729,9 +790,20 @@ namespace PassSlot.Controllers
         // TAB 5: QUẢN LÝ SÂN & BẢNG GIÁ (002-FEATURE & RBAC)
         // ==========================================
         [HttpGet]
-        public async Task<IActionResult> Venues()
+        public async Task<IActionResult> Venues(string? q)
         {
             var venues = await GetAllowedVenuesAsync();
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                venues = venues.Where(v => VietnameseTextHelper.MatchesSearch(
+                    q,
+                    v.VenueName,
+                    v.Address,
+                    v.ManagerName,
+                    VietnameseTextHelper.GetSportKeywords(v.CategoryId))).ToList();
+            }
+
+            ViewBag.SearchQuery = q;
 
             var viewModels = venues.Select(v => new VenueItemViewModel
             {
@@ -879,15 +951,26 @@ namespace PassSlot.Controllers
                 return Forbid();
             }
 
+            if (!ModelState.IsValid)
+            {
+                var firstError = ModelState.Values
+                    .SelectMany(v => v.Errors)
+                    .Select(e => e.ErrorMessage)
+                    .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m))
+                    ?? "Giá thuê mỗi giờ không hợp lệ (từ 1.000đ đến 10.000.000đ).";
+                TempData["ErrorMessage"] = firstError;
+                return RedirectToAction(nameof(EditVenue), new { id = newRule.VenueId });
+            }
+
             if (newRule.EndTime <= newRule.StartTime)
             {
                 TempData["ErrorMessage"] = "Giờ kết thúc phải lớn hơn giờ bắt đầu.";
                 return RedirectToAction(nameof(EditVenue), new { id = newRule.VenueId });
             }
 
-            if (newRule.PricePerHour <= 0)
+            if (newRule.PricePerHour < 1000m || newRule.PricePerHour > 10000000m)
             {
-                TempData["ErrorMessage"] = "Giá thuê sân phải lớn hơn 0 VNĐ.";
+                TempData["ErrorMessage"] = "Giá thuê sân mỗi giờ phải từ 1.000đ đến 10.000.000đ.";
                 return RedirectToAction(nameof(EditVenue), new { id = newRule.VenueId });
             }
 
@@ -905,7 +988,7 @@ namespace PassSlot.Controllers
             _db.VenuePricingRules.Add(rule);
             await _db.SaveChangesAsync();
 
-            TempData["SuccessMessage"] = $"Đã thêm khung giờ định giá {rule.TimeWindowFormatted} ({rule.PricePerHour:N0} đ/h) thành công!";
+            TempData["SuccessMessage"] = $"Đã thêm khung giờ định giá {rule.TimeWindowFormatted} ({rule.PricePerHour:N0}đ/giờ) thành công!";
             return RedirectToAction(nameof(EditVenue), new { id = newRule.VenueId });
         }
 

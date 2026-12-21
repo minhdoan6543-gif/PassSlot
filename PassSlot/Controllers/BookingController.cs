@@ -329,7 +329,7 @@ namespace PassSlot.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                ModelState.AddModelError("", "Xung đột dữ liệu đồng thời: Sân này vừa được đặt bởi người chơi khác. Vui lòng chọn lại.");
+                ModelState.AddModelError("", "Sân này vừa có người chơi khác đặt trước. Vui lòng chọn sân hoặc khung giờ khác.");
                 model.AvailableVenues = venues;
                 model.VenueName = selectedVenue?.VenueName ?? "";
                 model.VenueAddress = selectedVenue?.Address ?? "";

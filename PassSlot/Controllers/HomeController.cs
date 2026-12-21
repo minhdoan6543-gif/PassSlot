@@ -38,6 +38,7 @@ namespace PassSlot.Controllers
                 .OrderBy(v => v.VenueId)
                 .ToListAsync();
 
+            var venueById = allVenues.ToDictionary(v => v.VenueId);
             var venueNameMap = allVenues.ToDictionary(v => v.VenueId, v => v.VenueName);
 
             var allSlots = await _db.SlotListings
@@ -50,7 +51,6 @@ namespace PassSlot.Controllers
 
             var (targetHour, slotLabel, availMap) = await _scheduleService.GetLiveCurrentHourAvailabilityMapAsync(allVenues, now);
 
-            // Build Venue Cards with live availability, reference pricing, Pass banner & social flag
             var cards = new List<VenueCardViewModel>();
             foreach (var v in allVenues)
             {
@@ -76,8 +76,8 @@ namespace PassSlot.Controllers
 
                 bool supportsSocial = activeRules.Any(r => r.SlotType == CourtSlotType.Social)
                     || (!string.IsNullOrWhiteSpace(v.PromoNotes) &&
-                        (v.PromoNotes.Contains("ghép", StringComparison.OrdinalIgnoreCase) ||
-                         v.PromoNotes.Contains("giao lưu", StringComparison.OrdinalIgnoreCase)));
+                        VietnameseTextHelper.MatchesSearch("ghep", v.PromoNotes) ||
+                        VietnameseTextHelper.MatchesSearch("giao luu", v.PromoNotes));
 
                 cards.Add(new VenueCardViewModel
                 {
@@ -97,23 +97,29 @@ namespace PassSlot.Controllers
                 });
             }
 
-            // Apply Search Query (q)
+            // Tìm kiếm tiếng Việt không dấu chuẩn xác theo Tên sân, Địa chỉ, Tên môn thể thao
             if (!string.IsNullOrWhiteSpace(q))
             {
-                string kw = q.Trim();
                 cards = cards.Where(c =>
-                    c.VenueName.Contains(kw, StringComparison.OrdinalIgnoreCase) ||
-                    c.Address.Contains(kw, StringComparison.OrdinalIgnoreCase)).ToList();
+                {
+                    venueById.TryGetValue(c.VenueId, out var venueEntity);
+                    return VietnameseTextHelper.MatchesSearch(
+                        q,
+                        c.VenueName,
+                        c.Address,
+                        VietnameseTextHelper.GetSportKeywords(c.CategoryId),
+                        venueEntity?.PromoNotes);
+                }).ToList();
             }
 
-            // Apply Sport Category (1: Cầu lông, 2: Pickleball, 3: Bóng đá, 4: Gym, 5: Spa)
+            // Lọc theo danh mục môn thể thao (1: Cầu lông, 2: Pickleball, 3: Bóng đá, 4: Gym, 5: Spa)
             if (category.HasValue && category.Value >= 1 && category.Value <= 5)
             {
                 int cat = category.Value;
                 cards = cards.Where(c => MatchesSportCategory(c, cat)).ToList();
             }
 
-            // Apply Quick Filter Chips ("pass", "available", "social")
+            // Lọc theo chip nhanh ("pass", "available", "social")
             if (!string.IsNullOrWhiteSpace(filter))
             {
                 switch (filter.Trim().ToLowerInvariant())
@@ -130,9 +136,20 @@ namespace PassSlot.Controllers
                 }
             }
 
-            // Build public Pass Market items
+            // Danh sách suất Pass đang mở bán trên sàn (cũng hỗ trợ lọc theo từ khóa tìm kiếm q nếu người dùng đang tìm)
             var passItems = allSlots
                 .Where(s => s.Status == SlotStatus.LISTED || s.Status == SlotStatus.LOCKED)
+                .Where(s =>
+                {
+                    if (string.IsNullOrWhiteSpace(q)) return true;
+                    venueById.TryGetValue(s.VenueId, out var venueEntity);
+                    return VietnameseTextHelper.MatchesSearch(
+                        q,
+                        venueEntity?.VenueName,
+                        venueEntity?.Address,
+                        venueEntity != null ? VietnameseTextHelper.GetSportKeywords(venueEntity.CategoryId) : string.Empty,
+                        s.CourtNumber);
+                })
                 .OrderBy(s => s.SlotStartTime)
                 .Select(s => new MarketListingItemViewModel
                 {
@@ -156,7 +173,6 @@ namespace PassSlot.Controllers
                 })
                 .ToList();
 
-            // Resolve User Profile & Pinned "Trận sắp tới" Card
             bool isAuthenticated = User.Identity?.IsAuthenticated == true;
             string username = User.Identity?.Name ?? "";
             string displayName = isAuthenticated
@@ -195,14 +211,14 @@ namespace PassSlot.Controllers
         {
             if (card.CategoryId == categoryId) return true;
 
-            string text = card.VenueName;
+            string normalizedName = VietnameseTextHelper.RemoveDiacritics(card.VenueName);
             return categoryId switch
             {
-                1 => text.Contains("cầu lông", StringComparison.OrdinalIgnoreCase),
-                2 => text.Contains("pickleball", StringComparison.OrdinalIgnoreCase),
-                3 => text.Contains("bóng đá", StringComparison.OrdinalIgnoreCase) || text.Contains("sân cỏ", StringComparison.OrdinalIgnoreCase),
-                4 => text.Contains("gym", StringComparison.OrdinalIgnoreCase) || text.Contains("fitness", StringComparison.OrdinalIgnoreCase),
-                5 => text.Contains("spa", StringComparison.OrdinalIgnoreCase),
+                1 => normalizedName.Contains("cau long") || normalizedName.Contains("badminton"),
+                2 => normalizedName.Contains("pickleball") || normalizedName.Contains("pickle ball"),
+                3 => normalizedName.Contains("bong da") || normalizedName.Contains("da bong") || normalizedName.Contains("san co"),
+                4 => normalizedName.Contains("gym") || normalizedName.Contains("fitness"),
+                5 => normalizedName.Contains("spa"),
                 _ => false
             };
         }
@@ -228,7 +244,6 @@ namespace PassSlot.Controllers
             Dictionary<int, string> venueNameMap,
             DateTime now)
         {
-            // 1. Direct confirmed bookings
             var candidateBookings = await _db.Bookings
                 .Include(b => b.Venue)
                 .Where(b => b.BookingStatus == "CONFIRMED" &&
@@ -242,7 +257,6 @@ namespace PassSlot.Controllers
                 .OrderBy(x => x.Start)
                 .FirstOrDefault();
 
-            // 2. Purchased Pass slots
             var nextPass = await _db.SlotListings
                 .Where(s => (s.Status == SlotStatus.ESCROW_PAID || s.Status == SlotStatus.LOCKED) &&
                             s.SlotEndTime > now &&
@@ -267,7 +281,7 @@ namespace PassSlot.Controllers
                     TimeRangeFormatted = $"{nextPass.SlotStartTime:HH:mm} - {nextPass.SlotEndTime:HH:mm}",
                     QrCodeValue = !string.IsNullOrWhiteSpace(nextPass.CheckInQrToken) ? nextPass.CheckInQrToken : $"PS-{nextPass.ListingId:D6}",
                     CanPassNow = false,
-                    StatusBadgeText = nextPass.Status == SlotStatus.ESCROW_PAID ? "Suất Pass • Đã ký quỹ" : "Suất Pass • Đang giữ chỗ"
+                    StatusBadgeText = nextPass.Status == SlotStatus.ESCROW_PAID ? "Suất Pass • Đã thanh toán giữ chỗ" : "Suất Pass • Đang giữ chỗ"
                 };
             }
 
@@ -288,7 +302,7 @@ namespace PassSlot.Controllers
             };
         }
 
-        // 1. Mở trang form Đăng Pass (tự động điền sẵn nếu chuyển từ Lịch đã đặt)
+        // 1. Mở trang Đăng pass suất chơi (tự động điền sẵn nếu chuyển từ đơn đã đặt)
         [HttpGet]
         public async Task<IActionResult> CreateSlot(int? bookingId)
         {
@@ -297,88 +311,183 @@ namespace PassSlot.Controllers
 
             if (bookingId.HasValue)
             {
-                var booking = await _db.Bookings.FindAsync(bookingId.Value);
+                var booking = await _db.Bookings
+                    .Include(b => b.Venue)
+                    .FirstOrDefaultAsync(b => b.BookingId == bookingId.Value);
+
                 if (booking != null)
                 {
                     DateTime start = booking.BookingDate.Date + booking.StartTime;
                     DateTime end = booking.BookingDate.Date + booking.EndTime;
+                    int duration = Math.Clamp((int)Math.Round((end - start).TotalHours), 1, 4);
+                    decimal origPrice = Math.Clamp(booking.TotalPrice, 1000m, 10000000m);
+                    decimal suggestedPass = Math.Max(1000m, Math.Round((origPrice * 0.80m) / 1000m) * 1000m);
+                    decimal suggestedFloor = Math.Max(1000m, Math.Min(suggestedPass, Math.Round((origPrice * 0.60m) / 1000m) * 1000m));
 
                     ViewBag.Venues = new SelectList(venues, "VenueId", "VenueName", booking.VenueId);
-                    ViewBag.BookingId = bookingId.Value;
 
-                    var fromBooking = new SlotListing
+                    var fromBooking = new CreatePassSlotViewModel
                     {
+                        BookingId = booking.BookingId,
                         VenueId = booking.VenueId,
+                        VenueName = booking.Venue?.VenueName ?? venues.FirstOrDefault(v => v.VenueId == booking.VenueId)?.VenueName,
+                        VenueAddress = booking.Venue?.Address ?? venues.FirstOrDefault(v => v.VenueId == booking.VenueId)?.Address,
                         SellerUserId = booking.CustomerName,
                         CourtNumber = booking.CourtNumber,
                         SlotStartTime = start,
-                        SlotEndTime = end,
-                        OriginalPrice = booking.TotalPrice,
-                        CurrentAskedPrice = Math.Round((booking.TotalPrice * 0.85m) / 1000m) * 1000m,
-                        FloorPrice = Math.Round((booking.TotalPrice * 0.55m) / 1000m) * 1000m,
-                        IsDynamicPricingEnabled = true
+                        DurationHours = duration,
+                        OriginalPrice = origPrice,
+                        CurrentAskedPrice = suggestedPass,
+                        FloorPrice = suggestedFloor,
+                        IsDynamicPricingEnabled = false
                     };
                     return View(fromBooking);
                 }
             }
 
-            ViewBag.Venues = new SelectList(venues, "VenueId", "VenueName");
+            var firstVenue = venues.FirstOrDefault();
+            ViewBag.Venues = new SelectList(venues, "VenueId", "VenueName", firstVenue?.VenueId);
             var defaultSeller = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Người chơi";
-            var defaultModel = new SlotListing
+            var defaultStart = DateTime.Now.AddHours(2);
+            defaultStart = new DateTime(defaultStart.Year, defaultStart.Month, defaultStart.Day, defaultStart.Hour, 0, 0);
+
+            var defaultModel = new CreatePassSlotViewModel
             {
+                VenueId = firstVenue?.VenueId ?? 1,
+                VenueName = firstVenue?.VenueName,
+                VenueAddress = firstVenue?.Address,
                 SellerUserId = defaultSeller,
                 CourtNumber = "Sân số 1",
-                SlotStartTime = DateTime.Now.AddHours(2),
-                SlotEndTime = DateTime.Now.AddHours(3),
-                OriginalPrice = 100000,
-                CurrentAskedPrice = 80000,
-                FloorPrice = 50000,
-                IsDynamicPricingEnabled = true
+                SlotStartTime = defaultStart,
+                DurationHours = 1,
+                OriginalPrice = 100000m,
+                CurrentAskedPrice = 80000m,
+                FloorPrice = 60000m,
+                IsDynamicPricingEnabled = false
             };
             return View(defaultModel);
         }
 
-        // 2. Xử lý lưu suất Pass mới vào SQL Server (và cập nhật Booking -> PASSED nếu chuyển từ đơn đặt)
+        // 2. Xử lý đăng pass suất chơi với kiểm tra giá tiền & nghiệp vụ toàn diện
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateSlot(SlotListing model, int durationHours = 1, int? bookingId = null)
+        public async Task<IActionResult> CreateSlot(CreatePassSlotViewModel model)
         {
+            var venues = await _db.Venues.OrderBy(v => v.VenueId).ToListAsync();
+            var selectedVenue = venues.FirstOrDefault(v => v.VenueId == model.VenueId);
+
+            if (selectedVenue == null)
+            {
+                ModelState.AddModelError(nameof(model.VenueId), "Vui lòng chọn cơ sở sân hợp lệ.");
+            }
+            else
+            {
+                model.VenueName = selectedVenue.VenueName;
+                model.VenueAddress = selectedVenue.Address;
+            }
+
+            // Kiểm tra thời gian tối thiểu trước giờ chơi (>= 30 phút)
             var boundary = _pricingService.ValidateCutoffBoundary(model.SlotStartTime, DateTime.Now);
             if (!boundary.IsValid)
             {
                 ModelState.AddModelError(nameof(model.SlotStartTime), boundary.Message);
             }
 
-            if (model.FloorPrice > model.CurrentAskedPrice)
+            // Kiểm tra giá gốc & giá pass (chống tràn số, chống số âm / 0 / vượt giới hạn / vượt giá gốc)
+            if (model.OriginalPrice.HasValue)
             {
-                ModelState.AddModelError(nameof(model.FloorPrice), "Giá sàn không được lớn hơn giá đang rao.");
+                if (model.OriginalPrice.Value < 1000m || model.OriginalPrice.Value > 10000000m)
+                {
+                    ModelState.AddModelError(nameof(model.OriginalPrice), "Giá gốc phải từ 1.000đ đến 10.000.000đ.");
+                }
+            }
+
+            if (model.CurrentAskedPrice.HasValue)
+            {
+                if (model.CurrentAskedPrice.Value < 1000m || model.CurrentAskedPrice.Value > 10000000m)
+                {
+                    ModelState.AddModelError(nameof(model.CurrentAskedPrice), "Giá pass phải từ 1.000đ đến 10.000.000đ.");
+                }
+                else if (model.OriginalPrice.HasValue && model.CurrentAskedPrice.Value > model.OriginalPrice.Value)
+                {
+                    ModelState.AddModelError(nameof(model.CurrentAskedPrice), "Giá pass không được cao hơn giá gốc ban đầu.");
+                }
+            }
+
+            // Kiểm tra giá sàn khi bật tự động giảm giá theo giờ (hoặc khi client chủ động gửi giá sàn)
+            if (model.IsDynamicPricingEnabled)
+            {
+                if (!model.FloorPrice.HasValue)
+                {
+                    ModelState.AddModelError(nameof(model.FloorPrice), "Vui lòng nhập giá sàn khi bật tự động giảm giá theo giờ.");
+                }
+                else if (model.FloorPrice.Value < 1000m || model.FloorPrice.Value > 10000000m)
+                {
+                    ModelState.AddModelError(nameof(model.FloorPrice), "Giá sàn phải từ 1.000đ đến 10.000.000đ.");
+                }
+                else if (model.CurrentAskedPrice.HasValue && model.FloorPrice.Value > model.CurrentAskedPrice.Value)
+                {
+                    ModelState.AddModelError(nameof(model.FloorPrice), "Giá sàn không được cao hơn giá pass.");
+                }
+            }
+            else if (model.FloorPrice.HasValue)
+            {
+                if (model.FloorPrice.Value < 1000m || model.FloorPrice.Value > 10000000m)
+                {
+                    ModelState.AddModelError(nameof(model.FloorPrice), "Giá sàn phải từ 1.000đ đến 10.000.000đ.");
+                }
+                else if (model.CurrentAskedPrice.HasValue && model.FloorPrice.Value > model.CurrentAskedPrice.Value)
+                {
+                    ModelState.AddModelError(nameof(model.FloorPrice), "Giá sàn không được cao hơn giá pass.");
+                }
             }
 
             if (!ModelState.IsValid)
             {
-                ViewBag.Venues = new SelectList(await _db.Venues.OrderBy(v => v.VenueId).ToListAsync(), "VenueId", "VenueName", model.VenueId);
-                ViewBag.BookingId = bookingId;
+                ViewBag.Venues = new SelectList(venues, "VenueId", "VenueName", model.VenueId);
                 return View(model);
             }
 
-            model.SlotEndTime = model.SlotStartTime.AddHours(durationHours);
-            model.Status = SlotStatus.LISTED;
-            model.CheckInQrToken = "PS-" + Guid.NewGuid().ToString("N")[..8].ToUpper();
+            decimal originalPrice = model.OriginalPrice!.Value;
+            decimal askedPrice = model.CurrentAskedPrice!.Value;
+            decimal floorPrice = model.IsDynamicPricingEnabled
+                ? model.FloorPrice!.Value
+                : askedPrice;
 
-            _db.SlotListings.Add(model);
+            int durationHours = Math.Clamp(model.DurationHours, 1, 4);
+            string qrCode = "PS-" + Guid.NewGuid().ToString("N")[..8].ToUpper();
 
-            if (bookingId.HasValue)
+            var listing = new SlotListing
             {
-                var booking = await _db.Bookings.FindAsync(bookingId.Value);
+                VenueId = model.VenueId,
+                BookingId = model.BookingId,
+                SellerUserId = model.SellerUserId.Trim(),
+                CourtNumber = model.CourtNumber.Trim(),
+                SlotStartTime = model.SlotStartTime,
+                SlotEndTime = model.SlotStartTime.AddHours(durationHours),
+                OriginalPrice = originalPrice,
+                CurrentAskedPrice = askedPrice,
+                FloorPrice = floorPrice,
+                IsDynamicPricingEnabled = model.IsDynamicPricingEnabled,
+                Status = SlotStatus.LISTED,
+                CheckInQrToken = qrCode
+            };
+
+            _db.SlotListings.Add(listing);
+            await _db.SaveChangesAsync();
+
+            if (model.BookingId.HasValue)
+            {
+                var booking = await _db.Bookings.FindAsync(model.BookingId.Value);
                 if (booking != null)
                 {
                     booking.BookingStatus = "PASSED";
-                    booking.SlotListingId = model.ListingId;
+                    booking.SlotListingId = listing.ListingId;
+                    await _db.SaveChangesAsync();
                 }
             }
 
-            await _db.SaveChangesAsync();
-            TempData["SuccessMessage"] = $"Đã đăng bán suất Pass thành công! Mã check-in QR: {model.CheckInQrToken}.";
+            TempData["SuccessMessage"] = $"Đăng pass thành công! Suất chơi đã lên sàn với giá {askedPrice:N0}đ.";
             return RedirectToAction(nameof(Index));
         }
 

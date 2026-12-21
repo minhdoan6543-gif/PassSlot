@@ -13,11 +13,17 @@ namespace PassSlot.Services
         public (bool IsValid, string Message) ValidateCutoffBoundary(DateTime slotStartTime, DateTime currentTime)
         {
             double minutesRemaining = (slotStartTime - currentTime).TotalMinutes;
+            if (minutesRemaining <= 0)
+            {
+                return (false, "Khung giờ này đã bắt đầu hoặc đã qua, không thể thao tác.");
+            }
+
             if (minutesRemaining < MIN_LEAD_TIME_MINUTES)
             {
-                return (false, $"Vi phạm điều kiện biên: Còn {Math.Floor(minutesRemaining)} phút (< {MIN_LEAD_TIME_MINUTES} phút tối thiểu trước giờ G).");
+                return (false, $"Chỉ có thể thao tác trước giờ chơi ít nhất {MIN_LEAD_TIME_MINUTES} phút (hiện còn {(int)Math.Floor(minutesRemaining)} phút).");
             }
-            return (true, "Hợp lệ để giao dịch.");
+
+            return (true, "Hợp lệ để tiếp tục.");
         }
 
         /// <summary>

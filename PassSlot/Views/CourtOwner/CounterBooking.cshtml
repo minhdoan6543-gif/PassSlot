@@ -39,9 +39,9 @@ else
 
         <div class="card card-modern border shadow-sm bg-white p-4">
             <div class="alert alert-info border-0 d-flex align-items-center gap-2 py-2 mb-3" role="alert">
-                <i class="bi bi-shield-lock-fill fs-5 text-primary"></i>
+                <i class="bi bi-shield-check fs-5 text-primary"></i>
                 <div class="small">
-                    Đơn đặt sẽ được bảo vệ chống trùng lịch (Overlap Check) và chống Race Condition bằng <code>RowVersion</code> trong SQL Server.
+                    Hệ thống tự động kiểm tra lịch trống theo thời gian thực để tránh trùng lịch đặt.
                 </div>
             </div>
 
@@ -122,10 +122,13 @@ else
                             <i class="bi bi-cash-coin text-success me-1"></i>Tổng tiền thu (VNĐ)
                         </label>
                         <div class="input-group">
-                            <input asp-for="TotalPrice" type="number" step="10000" class="form-control fw-bold text-success" />
+                            <input asp-for="TotalPrice" id="counterTotalPriceInput" type="number" min="1000" max="10000000" step="1000" inputmode="numeric" class="form-control fw-bold text-success" />
                             <span class="input-group-text">đ</span>
                         </div>
-                        <span class="text-muted small">Hệ thống tự động tra cứu bảng giá, bạn vẫn có thể chỉnh sửa thủ công.</span>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <span class="text-muted small">Tự động tra theo bảng giá, có thể chỉnh lại.</span>
+                            <span id="counterPricePreview" class="small fw-bold text-brand">@Model.TotalPrice.ToString("N0")đ</span>
+                        </div>
                         <span asp-validation-for="TotalPrice" class="text-danger small d-block"></span>
                     </div>
 
@@ -149,4 +152,15 @@ else
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const input = document.getElementById("counterTotalPriceInput");
+            const preview = document.getElementById("counterPricePreview");
+            if (!input || !preview) return;
+            input.addEventListener("input", function () {
+                const v = Number(this.value);
+                preview.textContent = (!isNaN(v) && v > 0) ? v.toLocaleString("vi-VN") + "đ" : "0đ";
+            });
+        })();
+    </script>
 }

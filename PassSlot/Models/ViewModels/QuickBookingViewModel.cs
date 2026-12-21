@@ -41,6 +41,8 @@ namespace PassSlot.Models.ViewModels
         [RegularExpression(@"^0\d{9,10}$", ErrorMessage = "Số điện thoại phải từ 10-11 chữ số bắt đầu bằng 0.")]
         public string CustomerPhone { get; set; } = string.Empty;
 
+        [Range(typeof(decimal), "0", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Tổng tiền không hợp lệ.")]
         public decimal TotalPrice { get; set; }
 
         public List<Venue> AvailableVenues { get; set; } = new();

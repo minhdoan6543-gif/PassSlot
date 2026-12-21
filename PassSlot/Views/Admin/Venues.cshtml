@@ -54,7 +54,7 @@
 
     <div class="col-md-6 col-lg-3">
         <div class="card card-modern border shadow-sm p-3 bg-white">
-            <div class="text-muted small fw-semibold">Tổng giá trị giao dịch (GMV)</div>
+            <div class="text-muted small fw-semibold">Tổng giá trị giao dịch</div>
             <div class="fs-4 fw-bold text-success my-1">
                 @Model.TotalSystemRevenue.ToString("N0") <span class="fs-6 fw-normal text-muted">đ</span>
             </div>
@@ -79,11 +79,19 @@
 
 <!-- BẢNG TOÀN BỘ SÂN VÀ GÁN CHỦ SÂN -->
 <div class="card card-modern border shadow-sm bg-white overflow-hidden">
-    <div class="card-header bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+    <div class="card-header bg-light py-2 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <span class="fw-bold small text-dark d-flex align-items-center gap-2">
-            <i class="bi bi-buildings-fill text-danger"></i> Danh sách 10 cụm sân & Phân quyền Chủ sân
+            <i class="bi bi-buildings-fill text-danger"></i> Danh sách cơ sở sân &amp; Phân quyền Chủ sân
+            <span class="badge bg-secondary">@Model.Venues.Count sân</span>
         </span>
-        <span class="badge bg-secondary">@Model.Venues.Count sân</span>
+        <form method="get" asp-action="Venues" class="d-flex gap-1 align-items-center">
+            <input type="text" name="q" value="@Model.SearchQuery" class="form-control form-control-sm" placeholder="Tìm tên sân, địa chỉ, chủ sân..." style="min-width: 220px;" />
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
+            @if (!string.IsNullOrWhiteSpace(Model.SearchQuery))
+            {
+                <a asp-action="Venues" class="btn btn-sm btn-outline-danger" title="Xóa tìm kiếm"><i class="bi bi-x-lg"></i></a>
+            }
+        </form>
     </div>
 
     <div class="table-responsive">
@@ -137,8 +145,9 @@
                                     <option value="">-- Hủy phân công --</option>
                                     @foreach (var owner in Model.AvailableCourtOwners)
                                     {
+                                        var ownerRoleLabel = owner.Role == "Admin" ? "Quản trị viên" : "Chủ sân";
                                         <option value="@owner.UserId" selected="@(owner.UserId == venue.OwnerUserId ? "selected" : null)">
-                                            @owner.FullName (@owner.Username) - @owner.Role
+                                            @owner.FullName (@ownerRoleLabel)
                                         </option>
                                     }
                                 </select>

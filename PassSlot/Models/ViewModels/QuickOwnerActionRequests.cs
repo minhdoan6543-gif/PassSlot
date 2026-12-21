@@ -18,7 +18,7 @@ namespace PassSlot.Models.ViewModels
         [Range(5, 21)]
         public int StartHour { get; set; }
 
-        [Range(0.5, 4.0, ErrorMessage = "Thời lượng đặt từ 0.5 đến 4 giờ.")]
+        [Range(typeof(decimal), "0.5", "4.0", ParseLimitsInInvariantCulture = true, ErrorMessage = "Thời lượng đặt từ 0,5 đến 4 giờ.")]
         public decimal DurationHours { get; set; } = 1.0m;
 
         [StringLength(100)]
@@ -45,9 +45,13 @@ namespace PassSlot.Models.ViewModels
         [Range(1, 2)]
         public int DurationHours { get; set; } = 1;
 
-        [Range(10000, 10000000, ErrorMessage = "Giá xả ưu đãi phải từ 10.000đ trở lên.")]
+        [Required(ErrorMessage = "Vui lòng nhập giá pass ưu đãi.")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá pass phải từ 1.000đ đến 10.000.000đ.")]
         public decimal DiscountedPrice { get; set; }
 
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá sàn phải từ 1.000đ đến 10.000.000đ.")]
         public decimal? FloorPrice { get; set; }
     }
 }

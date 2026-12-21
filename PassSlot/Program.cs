@@ -8,7 +8,19 @@ using PassSlot.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor((val, field) => "Giá trị nhập vào không hợp lệ.");
+    options.ModelBindingMessageProvider.SetValueIsInvalidAccessor(val => "Giá trị nhập vào không hợp lệ.");
+    options.ModelBindingMessageProvider.SetValueMustBeANumberAccessor(field => "Vui lòng chỉ nhập số hợp lệ.");
+    options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(val => "Vui lòng nhập đầy đủ thông tin.");
+    options.ModelBindingMessageProvider.SetMissingBindRequiredValueAccessor(field => "Vui lòng nhập đầy đủ thông tin.");
+    options.ModelBindingMessageProvider.SetMissingKeyOrValueAccessor(() => "Vui lòng nhập đầy đủ thông tin.");
+    options.ModelBindingMessageProvider.SetNonPropertyAttemptedValueIsInvalidAccessor(val => "Giá trị nhập vào không hợp lệ.");
+    options.ModelBindingMessageProvider.SetNonPropertyValueMustBeANumberAccessor(() => "Vui lòng chỉ nhập số hợp lệ.");
+    options.ModelBindingMessageProvider.SetNonPropertyUnknownValueIsInvalidAccessor(() => "Giá trị nhập vào không hợp lệ.");
+    options.ModelBindingMessageProvider.SetUnknownValueIsInvalidAccessor(field => "Giá trị nhập vào không hợp lệ.");
+});
 
 // 1. Kết nối tới SQL Server (LAPTOP-1ADCQU9B\SQLEXPRESS)
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")

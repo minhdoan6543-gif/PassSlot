@@ -29,7 +29,8 @@ namespace PassSlot.Models
         public TimeSpan EndTime { get; set; }
 
         [Column(TypeName = "decimal(18,0)")]
-        [Range(0, 100000000, ErrorMessage = "Giá tiền không hợp lệ.")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Tổng tiền phải từ 1.000đ đến 10.000.000đ.")]
         public decimal TotalPrice { get; set; }
 
         public string BookingStatus { get; set; } = "CONFIRMED";

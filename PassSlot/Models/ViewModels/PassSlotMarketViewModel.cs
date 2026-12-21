@@ -40,6 +40,7 @@ namespace PassSlot.Models.ViewModels
     public class PassSlotMarketViewModel
     {
         public int? SelectedVenueId { get; set; }
+        public string? SearchQuery { get; set; }
         public List<Venue> AvailableVenues { get; set; } = new();
         public List<MarketListingItemViewModel> ActiveListings { get; set; } = new();
         public int TotalActiveCount => ActiveListings.Count;

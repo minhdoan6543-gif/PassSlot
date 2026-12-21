@@ -71,7 +71,7 @@
                 <div class="row g-2 mb-3">
                     <div class="col-md-6">
                         <label asp-for="TotalUnits" class="form-label fw-semibold small">
-                            Số sân thi đấu (TotalUnits)
+                            Số sân thi đấu
                         </label>
                         <div class="input-group">
                             <input asp-for="TotalUnits" type="number" class="form-control fw-bold text-primary" min="1" max="50" />
@@ -97,13 +97,13 @@
         </div>
     </div>
 
-    <!-- CỘT 2: BẢNG GIÁ THEO KHUNG GIỜ (VENUE PRICING RULES) -->
+    <!-- CỘT 2: BẢNG GIÁ THEO KHUNG GIỜ -->
     <div class="col-lg-7">
         <div class="card card-modern border shadow-sm bg-white p-4 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
                     <i class="bi bi-clock-history text-primary"></i>
-                    <span>2. Bảng giá theo Khung giờ (Pricing Rules)</span>
+                    <span>2. Bảng giá theo Khung giờ</span>
                 </h5>
                 <span class="badge bg-primary fs-7">@Model.PricingRules.Count khung giờ</span>
             </div>
@@ -150,10 +150,14 @@
                     </div>
 
                     <div class="col-md-8 col-7">
-                        <label class="form-label small fw-semibold text-muted mb-1">Giá thuê mỗi giờ (VNĐ/h)</label>
+                        <label class="form-label small fw-semibold text-muted mb-1">Giá thuê mỗi giờ (VNĐ/giờ)</label>
                         <div class="input-group input-group-sm">
-                            <input type="number" name="PricePerHour" class="form-control fw-bold text-success" value="100000" step="10000" min="10000" required />
-                            <span class="input-group-text">đ/h</span>
+                            <input type="number" id="pricingRulePriceInput" name="PricePerHour" class="form-control fw-bold text-success" value="100000" min="1000" max="10000000" step="1000" inputmode="numeric" required />
+                            <span class="input-group-text">đ/giờ</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <span class="text-muted" style="font-size:0.75rem;">Từ 1.000đ đến 10.000.000đ</span>
+                            <span id="pricingRulePricePreview" class="fw-bold text-brand" style="font-size:0.78rem;">100.000đ</span>
                         </div>
                     </div>
 
@@ -251,4 +255,15 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const input = document.getElementById("pricingRulePriceInput");
+            const preview = document.getElementById("pricingRulePricePreview");
+            if (!input || !preview) return;
+            input.addEventListener("input", function () {
+                const v = Number(this.value);
+                preview.textContent = (!isNaN(v) && v > 0) ? v.toLocaleString("vi-VN") + "đ" : "0đ";
+            });
+        })();
+    </script>
 }

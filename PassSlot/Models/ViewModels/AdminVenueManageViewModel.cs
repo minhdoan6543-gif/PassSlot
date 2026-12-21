@@ -19,6 +19,7 @@ namespace PassSlot.Models.ViewModels
 
     public class AdminVenueManageViewModel
     {
+        public string? SearchQuery { get; set; }
         public List<AdminVenueItemViewModel> Venues { get; set; } = new();
         public List<User> AvailableCourtOwners { get; set; } = new();
         public decimal TotalSystemRevenue { get; set; }

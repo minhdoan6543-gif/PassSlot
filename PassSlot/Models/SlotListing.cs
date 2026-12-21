@@ -29,12 +29,18 @@ namespace PassSlot.Models
         public DateTime SlotEndTime { get; set; }
 
         [Column(TypeName = "decimal(18,0)")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá gốc phải từ 1.000đ đến 10.000.000đ.")]
         public decimal OriginalPrice { get; set; }
 
         [Column(TypeName = "decimal(18,0)")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá sàn phải từ 1.000đ đến 10.000.000đ.")]
         public decimal FloorPrice { get; set; }
 
         [Column(TypeName = "decimal(18,0)")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá pass phải từ 1.000đ đến 10.000.000đ.")]
         public decimal CurrentAskedPrice { get; set; }
 
         public bool IsDynamicPricingEnabled { get; set; } = true;

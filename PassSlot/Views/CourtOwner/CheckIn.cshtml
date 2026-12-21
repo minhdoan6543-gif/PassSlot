@@ -56,7 +56,7 @@
                 <i class="bi @(Model.IsSuccess ? "bi-check-circle-fill" : (Model.AlertType == "warning" ? "bi-exclamation-triangle-fill" : "bi-x-circle-fill")) fs-4"></i>
                 <span>
                     @(Model.IsSuccess
-                        ? (Model.IsDirectBooking ? "XÁC THỰC VÉ ĐẶT SÂN THÀNH CÔNG" : "CHECK-IN & GIẢI NGÂN ESCROW THÀNH CÔNG")
+                        ? (Model.IsDirectBooking ? "XÁC THỰC VÉ ĐẶT SÂN THÀNH CÔNG" : "CHECK-IN & THANH TOÁN THÀNH CÔNG")
                         : (Model.AlertType == "warning" ? "CẢNH BÁO TRẠNG THÁI VÉ" : "CHECK-IN THẤT BẠI"))
                 </span>
             </div>
@@ -96,7 +96,7 @@
                         @if (Model.IsSuccess)
                         {
                             <div class="d-flex justify-content-between pt-2">
-                                <span class="text-muted">@(Model.IsDirectBooking ? "Giá trị đơn đặt" : "Tiền giải ngân Escrow")</span>
+                                <span class="text-muted">@(Model.IsDirectBooking ? "Giá trị đơn đặt" : "Tiền thanh toán giữ chỗ")</span>
                                 <strong class="text-success fs-6">@Model.DisbursedAmount.ToString("N0")đ</strong>
                             </div>
                         }

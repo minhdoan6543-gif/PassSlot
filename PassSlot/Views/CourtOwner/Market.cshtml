@@ -10,10 +10,14 @@
         <span class="badge bg-success-subtle text-success rounded-pill fs-6">@Model.TotalActiveCount</span>
     </h1>
 
-    @if (Model.AvailableVenues.Count > 1)
-    {
-        <form method="get" asp-action="Market" id="marketFilterForm" class="ms-auto">
-            <select name="venueId" class="form-select form-select-sm rounded-pill fw-semibold" onchange="document.getElementById('marketFilterForm').submit()">
+    <form method="get" asp-action="Market" id="marketFilterForm" class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+        <div class="input-group input-group-sm" style="max-width: 240px;">
+            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" name="q" value="@Model.SearchQuery" class="form-control border-start-0" placeholder="Tìm sân, số sân, mã QR..." />
+        </div>
+        @if (Model.AvailableVenues.Count > 1)
+        {
+            <select name="venueId" class="form-select form-select-sm rounded-pill fw-semibold w-auto" onchange="document.getElementById('marketFilterForm').submit()">
                 <option value="">Tất cả cơ sở (@Model.AvailableVenues.Count)</option>
                 @foreach (var venue in Model.AvailableVenues)
                 {
@@ -22,8 +26,8 @@
                     </option>
                 }
             </select>
-        </form>
-    }
+        }
+    </form>
 </div>
 
 @if (!Model.ActiveListings.Any())
@@ -53,9 +57,12 @@ else
             {
                 PassSlot.Models.SlotStatus.LISTED => "Đang Pass",
                 PassSlot.Models.SlotStatus.LOCKED => "Đang giữ chỗ",
-                PassSlot.Models.SlotStatus.ESCROW_PAID => "Đã ký quỹ",
+                PassSlot.Models.SlotStatus.ESCROW_PAID => "Đã thanh toán giữ chỗ",
                 PassSlot.Models.SlotStatus.CHECKED_IN => "Đã vào sân",
-                _ => item.Status.ToString()
+                PassSlot.Models.SlotStatus.COMPLETED => "Hoàn thành",
+                PassSlot.Models.SlotStatus.CANCELLED => "Đã hủy",
+                PassSlot.Models.SlotStatus.DISPUTED => "Đang xử lý",
+                _ => "Đang cập nhật"
             };
 
             <div class="ps-app-card">
@@ -151,11 +158,23 @@ else
                                 }
                                 else if (item.Status == PassSlot.Models.SlotStatus.ESCROW_PAID)
                                 {
-                                    <span class="badge bg-primary rounded-pill">Đã ký quỹ</span>
+                                    <span class="badge bg-primary rounded-pill">Đã thanh toán giữ chỗ</span>
+                                }
+                                else if (item.Status == PassSlot.Models.SlotStatus.CHECKED_IN)
+                                {
+                                    <span class="badge bg-secondary rounded-pill">Đã vào sân</span>
+                                }
+                                else if (item.Status == PassSlot.Models.SlotStatus.COMPLETED)
+                                {
+                                    <span class="badge bg-success rounded-pill">Hoàn thành</span>
+                                }
+                                else if (item.Status == PassSlot.Models.SlotStatus.CANCELLED)
+                                {
+                                    <span class="badge bg-light text-muted border rounded-pill">Đã hủy</span>
                                 }
                                 else
                                 {
-                                    <span class="badge bg-secondary rounded-pill">@item.Status</span>
+                                    <span class="badge bg-secondary rounded-pill">Đang xử lý</span>
                                 }
                             </td>
                             <td class="text-end">

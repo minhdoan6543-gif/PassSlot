@@ -1,5 +1,5 @@
 @{
-    ViewData["Title"] = "Từ chối truy cập (HTTP 403)";
+    ViewData["Title"] = "Không có quyền truy cập";
 }
 
 <div class="row justify-content-center py-5">
@@ -10,32 +10,32 @@
                     <i class="bi bi-shield-slash-fill display-3"></i>
                 </span>
             </div>
-            
-            <h2 class="fw-bold text-dark mb-2">Truy cập bị từ chối!</h2>
-            <p class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fs-6 fw-semibold mb-3">
-                Mã lỗi: HTTP 403 Forbidden / Access Denied
+
+            <h2 class="fw-bold text-dark mb-2">Không có quyền truy cập</h2>
+            <p class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 fw-semibold mb-3">
+                Tài khoản hiện tại chưa được cấp quyền mở trang này
             </p>
 
             <p class="text-secondary mb-4">
-                Tài khoản của bạn không có đủ thẩm quyền để xem hoặc chỉnh sửa dữ liệu của trang này.
-                <br /><small class="text-muted">(Nếu bạn là Chủ sân, bạn chỉ có thể truy cập các sân do bạn trực tiếp quản lý; không được can thiệp vào sân của chủ sân khác).</small>
+                Vui lòng quay lại khu vực dành cho tài khoản của bạn hoặc đăng nhập bằng tài khoản phù hợp.
+                <br /><small class="text-muted">(Chủ sân chỉ có thể xem và quản lý các cơ sở sân thuộc quyền quản lý của mình).</small>
             </p>
 
             <div class="d-flex flex-wrap justify-content-center gap-2">
                 @if (User.IsInRole("Admin") || User.IsInRole("CourtOwner"))
                 {
-                    <a asp-controller="CourtOwner" asp-action="Index" class="btn btn-primary px-4 py-2">
-                        <i class="bi bi-grid-3x3-gap-fill me-1"></i> Về Ma trận Lịch sân của tôi
+                    <a asp-controller="CourtOwner" asp-action="Index" class="btn btn-brand px-4 py-2">
+                        <i class="bi bi-grid-3x3-gap-fill me-1"></i>Về lịch sân của tôi
                     </a>
                 }
                 else
                 {
-                    <a asp-controller="Home" asp-action="Index" class="btn btn-primary px-4 py-2">
-                        <i class="bi bi-house-door-fill me-1"></i> Về Trang chủ
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-brand px-4 py-2">
+                        <i class="bi bi-house-door-fill me-1"></i>Về Trang chủ
                     </a>
                 }
                 <a asp-controller="Account" asp-action="Logout" class="btn btn-outline-secondary px-4 py-2">
-                    <i class="bi bi-box-arrow-right me-1"></i> Đổi tài khoản khác
+                    <i class="bi bi-box-arrow-right me-1"></i>Đổi tài khoản khác
                 </a>
             </div>
         </div>

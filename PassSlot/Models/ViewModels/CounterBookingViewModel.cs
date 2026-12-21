@@ -32,7 +32,8 @@ namespace PassSlot.Models.ViewModels
         public string CustomerPhone { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Vui lòng nhập tổng tiền.")]
-        [Range(10000, 10000000, ErrorMessage = "Giá tiền từ 10.000 đến 10.000.000 VNĐ.")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Tổng tiền phải từ 1.000đ đến 10.000.000đ.")]
         public decimal TotalPrice { get; set; } = 80000;
 
         public string? Note { get; set; }

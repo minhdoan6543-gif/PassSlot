@@ -172,8 +172,8 @@ else
                     {
                         <a asp-action="CheckIn"
                            asp-route-qrToken="@cell.CheckInQrToken"
-                           class="ps-court-tile slot-escrow"
-                           data-status="escrow">
+                           class="ps-court-tile slot-paid"
+                           data-status="paid">
                             <span class="tile-court-name">@shortCourtName</span>
                             <i class="bi bi-qr-code fs-5"></i>
                             <span class="tile-status-text">Chờ QR</span>
@@ -257,7 +257,7 @@ else
                                     }
                                     else if (cell.Status == PassSlot.Models.ViewModels.MatrixCellStatus.EscrowPaid)
                                     {
-                                        <a asp-action="CheckIn" asp-route-qrToken="@cell.CheckInQrToken" class="slot-cell slot-escrow text-decoration-none">
+                                        <a asp-action="CheckIn" asp-route-qrToken="@cell.CheckInQrToken" class="slot-cell slot-paid text-decoration-none">
                                             <div class="fw-bold text-truncate">@cell.CustomerName</div>
                                             <div class="d-flex justify-content-between align-items-center">
                                                 <span class="badge bg-primary text-white" style="font-size:0.65rem;">Chờ QR</span>
@@ -386,17 +386,19 @@ else
 
                                 <div class="row g-2 mb-3">
                                     <div class="col-6">
-                                        <label class="form-label small fw-bold text-muted mb-1">Giá xả ưu đãi (đ)</label>
-                                        <input type="number" name="DiscountedPrice" id="flashDiscountedPrice" step="5000" min="10000" class="form-control rounded-3 fw-bold text-danger" required />
+                                        <label class="form-label small fw-bold text-muted mb-1">Giá pass ưu đãi (đ)</label>
+                                        <input type="number" name="DiscountedPrice" id="flashDiscountedPrice" min="1000" max="10000000" step="1000" inputmode="numeric" class="form-control rounded-3 fw-bold text-danger" required />
+                                        <div class="small text-brand fw-semibold mt-1" id="flashDiscountPreview">--</div>
                                     </div>
                                     <div class="col-6">
                                         <label class="form-label small fw-bold text-muted mb-1">Giá sàn tối thiểu (đ)</label>
-                                        <input type="number" name="FloorPrice" id="flashFloorPrice" step="5000" min="10000" class="form-control rounded-3 fw-semibold" required />
+                                        <input type="number" name="FloorPrice" id="flashFloorPrice" min="1000" max="10000000" step="1000" inputmode="numeric" class="form-control rounded-3 fw-semibold" required />
+                                        <div class="small text-muted mt-1" id="flashFloorPreview">--</div>
                                     </div>
                                 </div>
 
                                 <button type="submit" id="btnSubmitFlashPass" class="btn w-100 py-2 fw-bold text-white rounded-3" style="background:#ea580c;">
-                                    <i class="bi bi-lightning-charge-fill me-1"></i>XẢ SÂN GIỜ CHÓT LÊN PASSSLOT
+                                    <i class="bi bi-lightning-charge-fill me-1"></i>ĐĂNG PASS GIỜ CHÓT
                                 </button>
                             </form>
                         </div>
@@ -570,8 +572,13 @@ else
                 const orig1h = data.oneHourOriginalPrice || data.totalPrice;
                 document.getElementById("flashOriginalPriceText").textContent = Number(orig1h).toLocaleString("vi-VN") + "đ";
                 if (durationHours === 1) {
-                    document.getElementById("flashDiscountedPrice").value = data.suggestedPassPrice;
-                    document.getElementById("flashFloorPrice").value = data.suggestedFloorPrice;
+                    const discEl = document.getElementById("flashDiscountedPrice");
+                    const floorEl = document.getElementById("flashFloorPrice");
+                    discEl.value = data.suggestedPassPrice;
+                    discEl.max = Math.min(10000000, orig1h);
+                    floorEl.value = data.suggestedFloorPrice;
+                    floorEl.max = Math.min(10000000, orig1h);
+                    updateFlashPricePreviews();
                 }
 
                 const alertBox = document.getElementById("flashBoundaryAlert");
@@ -591,6 +598,24 @@ else
                 ruleEl.textContent = "Không thể tra bảng giá tự động.";
             }
         }
+
+        function updateFlashPricePreviews() {
+            const discEl = document.getElementById("flashDiscountedPrice");
+            const floorEl = document.getElementById("flashFloorPrice");
+            const discPreview = document.getElementById("flashDiscountPreview");
+            const floorPreview = document.getElementById("flashFloorPreview");
+            if (discEl && discPreview) {
+                const v = Number(discEl.value);
+                discPreview.textContent = (!isNaN(v) && v > 0) ? v.toLocaleString("vi-VN") + "đ" : "0đ";
+            }
+            if (floorEl && floorPreview) {
+                const v = Number(floorEl.value);
+                floorPreview.textContent = (!isNaN(v) && v > 0) ? v.toLocaleString("vi-VN") + "đ" : "0đ";
+            }
+        }
+
+        document.getElementById("flashDiscountedPrice")?.addEventListener("input", updateFlashPricePreviews);
+        document.getElementById("flashFloorPrice")?.addEventListener("input", updateFlashPricePreviews);
 
         function openBookedSlotModal(bookingId, courtNumber, timeRange, customerName, phone, price, canTransfer) {
             document.getElementById("bookedModalTitle").textContent = `${courtNumber} • Đã đặt`;

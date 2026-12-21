@@ -21,7 +21,8 @@ namespace PassSlot.Models.ViewModels
         public CourtSlotType SlotType { get; set; } = CourtSlotType.Casual;
 
         [Required(ErrorMessage = "Vui lòng nhập giá thuê mỗi giờ.")]
-        [Range(10000, 10000000, ErrorMessage = "Giá thuê phải từ 10.000 đến 10.000.000 VNĐ.")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá thuê mỗi giờ phải từ 1.000đ đến 10.000.000đ.")]
         public decimal PricePerHour { get; set; } = 100000;
     }
 }

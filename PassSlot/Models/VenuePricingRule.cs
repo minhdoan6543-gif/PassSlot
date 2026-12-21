@@ -46,7 +46,8 @@ namespace PassSlot.Models
         public CourtSlotType SlotType { get; set; } = CourtSlotType.Casual;
 
         [Column(TypeName = "decimal(18,0)")]
-        [Range(10000, 10000000, ErrorMessage = "Giá thuê sân phải từ 10.000 đến 10.000.000 VNĐ.")]
+        [Range(typeof(decimal), "1000", "10000000", ParseLimitsInInvariantCulture = true,
+            ErrorMessage = "Giá thuê sân phải từ 1.000đ đến 10.000.000đ.")]
         public decimal PricePerHour { get; set; }
 
         public bool IsActive { get; set; } = true;

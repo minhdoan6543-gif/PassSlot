@@ -7,6 +7,13 @@
     bool isAuthenticated = User.Identity?.IsAuthenticated == true;
     var fullName = User.FindFirst("FullName")?.Value ?? User.Identity?.Name ?? "Khách";
     var role = User.FindFirst(ClaimTypes.Role)?.Value ?? "Guest";
+    var roleLabel = role switch
+    {
+        "Admin" => "Quản trị viên",
+        "CourtOwner" => "Chủ sân",
+        "Player" => "Người chơi",
+        _ => "Khách"
+    };
     bool useMobileHero = ViewData["UseMobileHeroHeader"] as bool? == true;
 }
 <!DOCTYPE html>
@@ -173,7 +180,7 @@
                                 </button>
                                 <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 mt-2">
                                     <li class="dropdown-header small text-muted">
-                                        Tài khoản: <strong>@role</strong>
+                                        Tài khoản: <strong>@roleLabel</strong>
                                     </li>
                                     <li><hr class="dropdown-divider" /></li>
                                     @if (isOwnerOrAdmin)
@@ -260,7 +267,7 @@
     <footer class="border-top py-3 bg-white mt-auto text-secondary small ps-desktop-footer">
         <div class="container-fluid px-4 d-flex justify-content-between align-items-center">
             <span>&copy; 2026 <strong class="text-brand">PassSlot</strong> — Đặt sân thể thao &amp; Sàn Nhượng Suất Giờ Chót</span>
-            <span class="d-none d-md-inline">.NET 10 | Bảo vệ đồng thời RowVersion</span>
+            <span class="d-none d-md-inline">Đặt sân nhanh chóng • Nhượng suất an toàn</span>
         </div>
     </footer>
 
@@ -365,7 +372,7 @@
                             </span>
                             <div>
                                 <div class="fw-bold">@fullName</div>
-                                <div class="small text-muted">Vai trò: @role</div>
+                                <div class="small text-muted">Vai trò: @roleLabel</div>
                             </div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>

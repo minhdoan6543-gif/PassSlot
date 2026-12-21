@@ -61,7 +61,7 @@
         <input type="text"
                name="q"
                value="@Model.SearchQuery"
-               placeholder="Tìm tên sân, địa chỉ tại Thái Nguyên..."
+               placeholder="Tìm tên sân, địa chỉ, môn thể thao (không cần dấu)..."
                aria-label="Tìm sân thể thao" />
         @if (Model.SelectedCategory.HasValue)
         {
@@ -302,9 +302,10 @@
             <div class="row g-3">
                 @foreach (var s in Model.ActivePassSlots)
                 {
-                    int discountPct = s.OriginalPrice > 0
-                        ? (int)Math.Round((1m - (s.LiveCalculatedPrice / s.OriginalPrice)) * 100m)
-                        : 0;
+                    decimal rawDiscountPct = (s.OriginalPrice > 0m && s.LiveCalculatedPrice >= 0m && s.LiveCalculatedPrice <= s.OriginalPrice)
+                        ? Math.Round((1m - (s.LiveCalculatedPrice / s.OriginalPrice)) * 100m)
+                        : 0m;
+                    int discountPct = (int)Math.Clamp(rawDiscountPct, 0m, 100m);
                     <div class="col-12 col-md-6 col-lg-4" id="slot-row-@s.ListingId">
                         <div class="ps-app-card h-100 d-flex flex-column justify-content-between border-start border-4 @(s.Status == PassSlot.Models.SlotStatus.LISTED ? "border-warning" : "border-secondary")">
                             <div>
@@ -344,8 +345,8 @@
                                     <button id="buy-btn-@s.ListingId"
                                             type="button"
                                             class="btn btn-cta-yellow w-100 py-2"
-                                            onclick="openEscrowSheet(@s.ListingId, '@Html.Raw(s.VenueName.Replace("'", "\\'"))', '@Html.Raw(s.CourtNumber.Replace("'", "\\'"))', '@s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm") (@s.SlotStartTime.ToString("dd/MM"))', @s.OriginalPrice, @s.LiveCalculatedPrice)">
-                                        <i class="bi bi-shield-check me-1"></i>Mua ngay (Escrow)
+                                            onclick="openHoldSlotSheet(@s.ListingId, '@Html.Raw(s.VenueName.Replace("'", "\\'"))', '@Html.Raw(s.CourtNumber.Replace("'", "\\'"))', '@s.SlotStartTime.ToString("HH:mm") - @s.SlotEndTime.ToString("HH:mm") (@s.SlotStartTime.ToString("dd/MM"))', @s.OriginalPrice, @s.LiveCalculatedPrice)">
+                                        <i class="bi bi-shield-check me-1"></i>Mua ngay
                                     </button>
                                 }
                                 else
@@ -394,15 +395,15 @@
     </div>
 </div>
 
-<!-- ESCROW BUY CONFIRMATION BOTTOM SHEET -->
-<div class="modal fade ps-bottom-sheet" id="escrowConfirmSheet" tabindex="-1" aria-hidden="true">
+<!-- HOLD SLOT CONFIRMATION BOTTOM SHEET -->
+<div class="modal fade ps-bottom-sheet" id="holdSlotConfirmSheet" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="ps-sheet-handle"></div>
             <div class="modal-header bg-brand-gradient text-white border-0 py-3">
                 <div>
-                    <div class="small text-white-50 fw-semibold">Xác nhận giữ chỗ Ký quỹ Escrow</div>
-                    <h5 class="modal-title fw-bold mb-0" id="escrowSheetVenue">Suất Pass</h5>
+                    <div class="small text-white-50 fw-semibold">Xác nhận thanh toán giữ chỗ</div>
+                    <h5 class="modal-title fw-bold mb-0" id="holdSheetVenue">Suất Pass</h5>
                 </div>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
@@ -410,26 +411,26 @@
                 <div class="bg-light rounded-4 p-3 border mb-3 small">
                     <div class="d-flex justify-content-between py-1 border-bottom">
                         <span class="text-muted">Sân &amp; Khung giờ</span>
-                        <strong class="text-dark text-end" id="escrowSheetCourtTime"></strong>
+                        <strong class="text-dark text-end" id="holdSheetCourtTime"></strong>
                     </div>
                     <div class="d-flex justify-content-between py-1 border-bottom">
                         <span class="text-muted">Giá gốc</span>
-                        <span class="text-muted text-decoration-line-through" id="escrowSheetOrigPrice"></span>
+                        <span class="text-muted text-decoration-line-through" id="holdSheetOrigPrice"></span>
                     </div>
                     <div class="d-flex justify-content-between pt-2">
-                        <span class="text-muted fw-semibold">Giá chốt Escrow hiện tại</span>
-                        <strong class="text-danger fs-5" id="escrowSheetLivePrice"></strong>
+                        <span class="text-muted fw-semibold">Giá giữ chỗ hiện tại</span>
+                        <strong class="text-danger fs-5" id="holdSheetLivePrice"></strong>
                     </div>
                 </div>
 
                 <div class="mb-3">
                     <label class="form-label small fw-bold text-muted mb-1">Tên người nhận sân</label>
-                    <input type="text" id="escrowBuyerInput" class="form-control rounded-3 fw-semibold"
+                    <input type="text" id="holdBuyerInput" class="form-control rounded-3 fw-semibold"
                            value="@(Model.IsAuthenticated ? Model.DisplayName : "")"
                            placeholder="Nhập họ tên của bạn" />
                 </div>
 
-                <button type="button" id="btnConfirmEscrowLock" class="btn btn-cta-yellow w-100 py-3 fs-6" onclick="confirmEscrowPurchase()">
+                <button type="button" id="btnConfirmHoldSlot" class="btn btn-cta-yellow w-100 py-3 fs-6" onclick="confirmHoldSlotPurchase()">
                     <i class="bi bi-shield-lock-fill me-1"></i>XÁC NHẬN GIỮ CHỖ NGAY
                 </button>
             </div>
@@ -441,7 +442,7 @@
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     <script>
         let pendingListingId = null;
-        let escrowModalInstance = null;
+        let holdModalInstance = null;
 
         function openCheckInQrModal(code, venueName, courtNumber, timeText) {
             document.getElementById("qrModalVenue").textContent = venueName + " • " + courtNumber;
@@ -468,22 +469,22 @@
             modal.show();
         }
 
-        function openEscrowSheet(listingId, venueName, courtNumber, timeText, origPrice, livePrice) {
+        function openHoldSlotSheet(listingId, venueName, courtNumber, timeText, origPrice, livePrice) {
             pendingListingId = listingId;
-            document.getElementById("escrowSheetVenue").textContent = venueName;
-            document.getElementById("escrowSheetCourtTime").textContent = `${courtNumber} • ${timeText}`;
-            document.getElementById("escrowSheetOrigPrice").textContent = Number(origPrice).toLocaleString("vi-VN") + "đ";
-            document.getElementById("escrowSheetLivePrice").textContent = Number(livePrice).toLocaleString("vi-VN") + "đ";
+            document.getElementById("holdSheetVenue").textContent = venueName;
+            document.getElementById("holdSheetCourtTime").textContent = `${courtNumber} • ${timeText}`;
+            document.getElementById("holdSheetOrigPrice").textContent = Number(origPrice).toLocaleString("vi-VN") + "đ";
+            document.getElementById("holdSheetLivePrice").textContent = Number(livePrice).toLocaleString("vi-VN") + "đ";
 
-            const el = document.getElementById("escrowConfirmSheet");
-            escrowModalInstance = bootstrap.Modal.getOrCreateInstance(el);
-            escrowModalInstance.show();
+            const el = document.getElementById("holdSlotConfirmSheet");
+            holdModalInstance = bootstrap.Modal.getOrCreateInstance(el);
+            holdModalInstance.show();
         }
 
-        async function confirmEscrowPurchase() {
+        async function confirmHoldSlotPurchase() {
             if (!pendingListingId) return;
 
-            const buyerInput = document.getElementById("escrowBuyerInput");
+            const buyerInput = document.getElementById("holdBuyerInput");
             const buyerName = (buyerInput.value || "").trim();
             if (!buyerName) {
                 window.showPassSlotToast("Vui lòng nhập tên người nhận sân.", "warning");
@@ -491,9 +492,9 @@
                 return;
             }
 
-            const confirmBtn = document.getElementById("btnConfirmEscrowLock");
+            const confirmBtn = document.getElementById("btnConfirmHoldSlot");
             confirmBtn.disabled = true;
-            confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Đang khóa suất...`;
+            confirmBtn.innerHTML = `<span class="spinner-border spinner-border-sm me-1"></span>Đang giữ chỗ...`;
 
             try {
                 const url = `/api/slots/${pendingListingId}/lock?buyerId=${encodeURIComponent(buyerName)}`;
@@ -504,7 +505,7 @@
                     const priceText = Number(data.lockedPrice).toLocaleString("vi-VN") + "đ";
                     const expiresText = new Date(data.lockExpiresAt).toLocaleTimeString("vi-VN");
 
-                    window.showPassSlotToast(`Giữ chỗ thành công suất #${pendingListingId} (${priceText}, giữ đến ${expiresText})!`, "success");
+                    window.showPassSlotToast(`Giữ chỗ thành công (${priceText}, giữ đến ${expiresText})!`, "success");
 
                     const badge = document.getElementById("status-badge-" + pendingListingId);
                     const buyBtn = document.getElementById("buy-btn-" + pendingListingId);
@@ -517,7 +518,7 @@
                         buyBtn.textContent = `Đã giữ chỗ (${buyerName})`;
                         buyBtn.className = "btn btn-light border text-muted w-100 py-2";
                     }
-                    if (escrowModalInstance) escrowModalInstance.hide();
+                    if (holdModalInstance) holdModalInstance.hide();
                 } else {
                     window.showPassSlotToast(data.message || "Không thể giữ chỗ suất này.", "danger");
                 }

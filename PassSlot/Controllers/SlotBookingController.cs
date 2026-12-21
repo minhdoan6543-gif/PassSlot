@@ -22,30 +22,32 @@ namespace PassSlot.Controllers
         }
 
         /// <summary>
-        /// API Giữ chỗ (Lock) có chống Race Condition bằng RowVersion (Optimistic Concurrency)
+        /// Giữ chỗ suất chơi đang pass
         /// </summary>
         [HttpPost("{listingId}/lock")]
         public async Task<IActionResult> LockSlotForPurchase(int listingId, [FromQuery] string buyerId)
         {
-            var slot = await _db.SlotListings.FirstOrDefaultAsync(x => x.ListingId == listingId);
-            if (slot == null) return NotFound(new { message = "Không tìm thấy suất nhượng." });
-
-            // 1. Kiểm tra State Transition hợp lệ: Chỉ được chuyển từ LISTED -> LOCKED
-            if (slot.Status != SlotStatus.LISTED)
+            if (string.IsNullOrWhiteSpace(buyerId))
             {
-                return Conflict(new { message = $"Slot đang ở trạng thái {slot.Status}, không thể giữ chỗ." });
+                return BadRequest(new { message = "Vui lòng nhập tên người nhận sân." });
             }
 
-            // 2. Kiểm tra Boundary Value (>= 30 phút trước giờ G)
+            var slot = await _db.SlotListings.FirstOrDefaultAsync(x => x.ListingId == listingId);
+            if (slot == null) return NotFound(new { message = "Không tìm thấy suất chơi này." });
+
+            if (slot.Status != SlotStatus.LISTED)
+            {
+                return Conflict(new { message = "Suất chơi này đã có người giữ chỗ hoặc không còn mở bán." });
+            }
+
             var boundaryCheck = _pricingService.ValidateCutoffBoundary(slot.SlotStartTime, DateTime.Now);
             if (!boundaryCheck.IsValid)
             {
-                return BadRequest(new { error = "BOUNDARY_VIOLATION", message = boundaryCheck.Message });
+                return BadRequest(new { message = boundaryCheck.Message });
             }
 
-            // 3. Cập nhật trạng thái sang LOCKED
             slot.Status = SlotStatus.LOCKED;
-            slot.BuyerUserId = buyerId;
+            slot.BuyerUserId = buyerId.Trim();
             slot.LockExpiresAt = DateTime.Now.AddMinutes(5);
             slot.CurrentAskedPrice = _pricingService.CalculateLivePrice(slot, DateTime.Now);
 
@@ -55,7 +57,7 @@ namespace PassSlot.Controllers
                 return Ok(new
                 {
                     success = true,
-                    message = "Giữ chỗ thành công trong 5 phút. Vui lòng thanh toán vào ví Escrow.",
+                    message = "Giữ chỗ thành công trong 5 phút. Vui lòng hoàn tất thanh toán giữ chỗ.",
                     listingId = slot.ListingId,
                     lockedPrice = slot.CurrentAskedPrice,
                     lockExpiresAt = slot.LockExpiresAt
@@ -65,39 +67,38 @@ namespace PassSlot.Controllers
             {
                 return Conflict(new
                 {
-                    error = "CONCURRENCY_CONFLICT",
-                    message = "Rất tiếc! Một người chơi khác vừa bấm mua nhanh hơn bạn vài mili-giây."
+                    message = "Rất tiếc! Suất này vừa được người chơi khác giữ chỗ trước."
                 });
             }
         }
 
         /// <summary>
-        /// API Check-in QR & Giải ngân Escrow (Quầy Chủ Sân)
+        /// Xác nhận check-in QR tại quầy chủ sân
         /// </summary>
         [HttpPost("checkin-qr")]
         public async Task<IActionResult> CheckInQr([FromBody] QrTokenRequest request)
         {
             if (string.IsNullOrWhiteSpace(request?.QrToken))
             {
-                return BadRequest(new { success = false, message = "Vui lòng truyền mã QR token." });
+                return BadRequest(new { success = false, message = "Vui lòng nhập hoặc quét mã QR check-in." });
             }
 
-            string cleanToken = request.QrToken.Trim().ToUpper();
-            var slot = await _db.SlotListings.FirstOrDefaultAsync(s => s.CheckInQrToken == cleanToken);
+            string cleanCode = request.QrToken.Trim().ToUpper();
+            var slot = await _db.SlotListings.FirstOrDefaultAsync(s => s.CheckInQrToken == cleanCode);
 
             if (slot == null)
             {
-                return NotFound(new { success = false, error = "TOKEN_NOT_FOUND", message = "Không tìm thấy mã QR này trên hệ thống PassSlot." });
+                return NotFound(new { success = false, message = "Không tìm thấy mã QR này trên hệ thống." });
             }
 
             if (slot.Status == SlotStatus.CHECKED_IN || slot.Status == SlotStatus.COMPLETED)
             {
-                return BadRequest(new { success = false, error = "ALREADY_CHECKED_IN", message = "Mã QR này đã được check-in trước đó." });
+                return BadRequest(new { success = false, message = "Mã QR này đã được check-in trước đó." });
             }
 
             if (slot.Status != SlotStatus.ESCROW_PAID)
             {
-                return BadRequest(new { success = false, error = "INVALID_STATUS", message = $"Suất nhượng đang ở trạng thái {slot.Status}, chưa được thanh toán ký quỹ Escrow." });
+                return BadRequest(new { success = false, message = "Suất chơi này chưa được thanh toán giữ chỗ nên chưa thể check-in." });
             }
 
             var venue = await _db.Venues.FindAsync(slot.VenueId);
@@ -109,7 +110,7 @@ namespace PassSlot.Controllers
                 return Ok(new
                 {
                     success = true,
-                    message = "Xác nhận check-in thành công. Tiền ký quỹ đã được giải ngân về ví chủ sân.",
+                    message = "Check-in thành công! Đã xác nhận khách vào sân và ghi nhận doanh thu cho chủ sân.",
                     data = new
                     {
                         listingId = slot.ListingId,
@@ -124,7 +125,7 @@ namespace PassSlot.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                return Conflict(new { error = "CONCURRENCY_CONFLICT", message = "Xung đột đồng thời: Mã QR này vừa được xử lý ở một quầy khác." });
+                return Conflict(new { message = "Mã QR này vừa được xác nhận ở một quầy khác." });
             }
         }
     }

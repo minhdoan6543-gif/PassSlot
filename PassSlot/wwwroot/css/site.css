@@ -720,7 +720,9 @@ body {
 }
 
 .slot-escrow,
-.ps-court-tile.slot-escrow {
+.ps-court-tile.slot-escrow,
+.slot-paid,
+.ps-court-tile.slot-paid {
   background-color: var(--ps-status-escrow-bg);
   border-color: var(--ps-status-escrow-border);
   color: var(--ps-status-escrow-text);
@@ -1051,4 +1053,101 @@ body {
   height: 230px;
   width: 100%;
 }
+
+/* =========================================================
+   Pass Slot Mobile-First Create Screen
+   ========================================================= */
+.ps-pass-shell {
+  max-width: 680px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.ps-pass-summary-card {
+  background: var(--ps-brand-gradient);
+  color: #ffffff;
+  border-radius: 18px;
+  padding: 16px 18px;
+  box-shadow: 0 8px 20px rgba(15, 118, 110, 0.22);
+}
+
+.ps-pass-summary-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 0.84rem;
+}
+
+.ps-discount-chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ps-discount-chip {
+  border: 1.5px solid var(--ps-border);
+  background: #ffffff;
+  color: #1e293b;
+  border-radius: 12px;
+  padding: 10px 4px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  min-width: 0;
+}
+
+.ps-discount-chip:hover {
+  border-color: var(--ps-brand-dark);
+  background: #f0fdfa;
+  color: var(--ps-brand-dark);
+}
+
+.ps-discount-chip.active {
+  background: var(--ps-brand-gradient);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, 0.28);
+}
+
+.ps-payout-banner {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ps-payout-banner.invalid {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.ps-pass-submit-btn {
+  min-height: 54px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  border-radius: 14px;
+  box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+}
+
+@media (max-width: 767.98px) {
+  .ps-pass-submit-wrap {
+    margin-bottom: 24px;
+    padding-bottom: 12px;
+  }
+}
+
 
